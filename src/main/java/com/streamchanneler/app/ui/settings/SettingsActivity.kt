@@ -40,6 +40,8 @@ import com.streamchanneler.app.ui.common.unfocusableTextLabel
 import com.streamchanneler.app.ui.common.zoomedContext
 import com.streamchanneler.app.data.DEFAULT_MINIMUM_VIDEO_LENGTH
 import com.streamchanneler.app.ui.login.LoginActivity
+import com.streamchanneler.app.updates.AppUpdateState
+import com.streamchanneler.app.updates.AppUpdater
 import kotlin.reflect.KMutableProperty0
 
 // TODO: Validate
@@ -72,8 +74,15 @@ class SettingsActivity : Activity() {
     // TODO: Validate
     override fun onResume() {
         super.onResume()
+        AppUpdater.onAppUpdateStateChanged = ::renderSettings
         renderSettings()
         ForegroundReturner.testOverlayWindow(this) { if (!isDestroyed) renderSettings() }
+    }
+
+    // TODO: Validate
+    override fun onPause() {
+        super.onPause()
+        AppUpdater.onAppUpdateStateChanged = null
     }
 
     // TODO: Validate
@@ -97,7 +106,40 @@ class SettingsActivity : Activity() {
         addPlaybackRows(generalPanelColumn)
         addGuideRows(generalPanelColumn)
         addPermissionRows(generalPanelColumn)
+        addUpdateRows(generalPanelColumn)
         addAccountAndDebuggingRows(generalPanelColumn)
+    }
+
+    // TODO: Validate
+    private fun addUpdateRows(generalPanelColumn: LinearLayout) {
+        generalPanelColumn.addView(sectionHeading("Updates"))
+        settingRows.addRow(
+            generalPanelColumn,
+            settingLabel = {
+                when (val appUpdateState = AppUpdater.appUpdateState) {
+                    is AppUpdateState.UpdateAvailable -> "Install version ${appUpdateState.releaseVersionName}"
+                    is AppUpdateState.Installing -> "Installing version ${appUpdateState.releaseVersionName}"
+                    else -> "Check for updates"
+                }
+            },
+            settingRowEnd = {
+                when (val appUpdateState = AppUpdater.appUpdateState) {
+                    AppUpdateState.NotChecked -> SettingRowEnd.Empty
+                    AppUpdateState.Checking -> SettingRowEnd.Value("Checking…")
+                    AppUpdateState.UpToDate -> SettingRowEnd.Value("Up to date")
+                    is AppUpdateState.UpdateAvailable -> SettingRowEnd.Value("Update available")
+                    is AppUpdateState.Installing -> SettingRowEnd.Value("Downloading…")
+                    is AppUpdateState.Failed -> SettingRowEnd.Value(appUpdateState.failureMessage)
+                }
+            },
+            onChosen = {
+                when (val appUpdateState = AppUpdater.appUpdateState) {
+                    is AppUpdateState.UpdateAvailable -> AppUpdater.installUpdate(this, appUpdateState.releaseVersionName)
+                    AppUpdateState.Checking, is AppUpdateState.Installing -> Unit
+                    else -> AppUpdater.checkForUpdate()
+                }
+            },
+        )
     }
 
     // TODO: Validate
