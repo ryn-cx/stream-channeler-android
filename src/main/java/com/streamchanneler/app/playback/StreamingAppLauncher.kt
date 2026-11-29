@@ -29,11 +29,8 @@ object StreamingAppLauncher {
     private const val TAG = "StreamingAppLauncher"
 
     // TODO: Validate
-    const val NO_VIDEO_LINK_MESSAGE = "This video has no link to play."
-
-    // TODO: Validate
     fun launchVideo(context: Context, video: GuideVideo): VideoLaunchResult {
-        val videoUrl = video.url ?: return VideoLaunchResult.Failed(NO_VIDEO_LINK_MESSAGE)
+        val videoUrl = video.url
         val streamingSite = findStreamingSite(video)
             ?: return VideoLaunchResult.Failed("No streaming app is set up to open $videoUrl")
         val installedStreamingApp = streamingSite.apps.firstOrNull { it.isInstalled(context.packageManager) }

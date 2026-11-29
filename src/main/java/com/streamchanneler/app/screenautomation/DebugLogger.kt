@@ -81,7 +81,7 @@ class DebugLogger(private val accessibilityService: AccessibilityService, privat
             episodeId = "capture",
             title = null,
             subtitle = "",
-            url = openVideoIntent.getStringExtra(URL_EXTRA),
+            url = openVideoIntent.getStringExtra(URL_EXTRA).orEmpty(),
             episodeKey = openVideoIntent.getStringExtra(EPISODE_KEY_EXTRA),
             duration = null,
             thumbnailUrl = null,

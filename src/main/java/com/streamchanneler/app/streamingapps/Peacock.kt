@@ -12,8 +12,9 @@ import com.streamchanneler.app.screenautomation.ReferenceImageScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
 import org.json.JSONObject
 
-private fun deeplink(video: GuideVideo): String? {
-    val videoPathSegments = Uri.parse(video.url ?: return null).pathSegments
+// TODO: Validate
+private fun deeplink(video: GuideVideo): String {
+    val videoPathSegments = Uri.parse(video.url).pathSegments
     val peacockDeeplinkData = JSONObject()
         .put("pvid", videoPathSegments.last())
         .put("type", if ("episodes" in videoPathSegments) "EPISODE" else "PROGRAMME")

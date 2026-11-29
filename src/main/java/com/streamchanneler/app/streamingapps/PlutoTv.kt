@@ -9,14 +9,14 @@ import com.streamchanneler.app.playback.endrules.P7PositionReset
 import com.streamchanneler.app.screenautomation.ViewIdOnScreen
 
 // TODO: Validate
-private fun onDemandPath(video: GuideVideo): String? =
-    Uri.parse(video.url ?: return null).pathSegments.drop(1).filterNot { it == "details" }.joinToString("/")
+private fun onDemandPath(video: GuideVideo): String =
+    Uri.parse(video.url).pathSegments.drop(1).filterNot { it == "details" }.joinToString("/")
 
 // TODO: Validate
-private fun videoAppLink(video: GuideVideo): String? = onDemandPath(video)?.let { "plutotv://pluto.tv/$it" }
+private fun videoAppLink(video: GuideVideo): String = "plutotv://pluto.tv/${onDemandPath(video)}"
 
 // TODO: Validate
-private fun leanbackVideoAppLink(video: GuideVideo): String? = onDemandPath(video)?.let { "plutotv://$it" }
+private fun leanbackVideoAppLink(video: GuideVideo): String = "plutotv://${onDemandPath(video)}"
 
 // TODO: Validate
 private fun isLeanbackVersion(installedVersionName: String): Boolean = installedVersionName.endsWith("-leanback")

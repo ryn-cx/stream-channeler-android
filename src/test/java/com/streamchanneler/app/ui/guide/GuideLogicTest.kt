@@ -60,14 +60,6 @@ class GuideLogicTest {
     }
 
     // TODO: Validate
-    @Test
-    fun nextPlayableVideoSkipsVideosWithoutALink() {
-        val videoWithoutLink = netflixGuideVideoWithDuration("b", 60.0).copy(url = null)
-        val channel = GuideChannel("channel", "Channel", 1.0, null, listOf(netflixGuideVideoWithDuration("a", 60.0), videoWithoutLink, netflixGuideVideoWithDuration("c", 60.0)))
-        assertEquals("c", nextPlayableVideo(channel, "a")?.episodeId)
-    }
-
-    // TODO: Validate
     private fun squareLogoOnTransparency(logoArgb: Int): IntArray =
         IntArray(10 * 10) { pixelIndex ->
             val pixelX = pixelIndex % 10

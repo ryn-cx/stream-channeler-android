@@ -9,17 +9,19 @@ import com.streamchanneler.app.profiles.P2PinKeysOnScreen
 import com.streamchanneler.app.screenautomation.ViewIdAndTextOnScreen
 import com.streamchanneler.app.screenautomation.ViewIdOnScreen
 
-private fun episodeAppLink(video: GuideVideo): String? {
+// TODO: Validate
+private fun episodeAppLink(video: GuideVideo): String {
     // The backend will return more uniform URLs but this extra check makes it easier to copy and paste URLs with or
     // without a slug for testing purposes.
-    val episodeId = video.episodeKey ?: Uri.parse(video.url ?: return null).pathSegments[1]
+    val episodeId = video.episodeKey ?: Uri.parse(video.url).pathSegments[1]
     return "crunchyroll://episode/$episodeId"
 }
 
-private fun isMusicUrl(videoUrl: String?): Boolean {
+// TODO: Validate
+private fun isMusicUrl(videoUrl: String): Boolean {
     // The backend will return more uniform URLs but this extra check makes it easier to copy and paste URLs with or
     // without a slug for testing purposes.
-    return Uri.parse(videoUrl ?: return false).pathSegments[1] in setOf("musicvideo", "concert")
+    return Uri.parse(videoUrl).pathSegments[1] in setOf("musicvideo", "concert")
 }
 
 private val pinScreenFromDescription = Regex("""^Enter your \d+-digit PIN\.""")

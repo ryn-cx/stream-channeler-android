@@ -270,7 +270,7 @@ class StreamChannelerApi(
             episodeId = episodeJson.getString("id"),
             title = titleJson.optNullableString("name"),
             subtitle = videoSubtitle(episodeJson, seasonJson, titleJson),
-            url = episodeJson.optNullableString("url"),
+            url = episodeJson.getString("url"),
             episodeKey = episodeJson.optNullableString("key"),
             duration = episodeJson.optNullableDouble("duration"),
             thumbnailUrl = absoluteAssetUrl(videoThumbnailUrl(episodeJson)),

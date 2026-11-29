@@ -15,7 +15,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
 import com.streamchanneler.app.data.formatNumberWithoutTrailingZero
-import com.streamchanneler.app.playback.StreamingAppLauncher
 import com.streamchanneler.app.ui.common.ImageLoader
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
@@ -147,8 +146,7 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
         sourceText.text = video.pluginKey
         imageLoader.showImageInView(sourceFaviconImage, video.faviconUrl)
         imageLoader.showImageInView(thumbnailImage, video.thumbnailUrl)
-        actionHintText.text = if (video.url == null) StreamingAppLauncher.NO_VIDEO_LINK_MESSAGE else ""
-        actionHintText.isVisible = video.url == null
+        actionHintText.isVisible = false
     }
 
     // TODO: Validate

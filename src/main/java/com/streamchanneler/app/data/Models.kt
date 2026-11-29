@@ -10,7 +10,7 @@ data class GuideVideo(
     val episodeId: String,
     val title: String?,
     val subtitle: String,
-    val url: String?,
+    val url: String,
     val episodeKey: String?,
     val duration: Double?,
     val thumbnailUrl: String?,
@@ -45,7 +45,7 @@ data class GuideVideo(
             episodeId = videoJson.getString("episode_id"),
             title = videoJson.optNullableString("title"),
             subtitle = videoJson.getString("subtitle"),
-            url = videoJson.optNullableString("url"),
+            url = videoJson.getString("url"),
             episodeKey = videoJson.optNullableString("episode_key"),
             duration = videoJson.optNullableDouble("duration"),
             thumbnailUrl = videoJson.optNullableString("thumbnail_url"),
@@ -270,5 +270,5 @@ fun nextPlayableVideo(channel: GuideChannel, afterEpisodeId: String?): GuideVide
     val playingVideoIndex = channel.videos.indexOfFirst { it.episodeId == afterEpisodeId }
     return channel.videos
         .drop(playingVideoIndex + 1)
-        .firstOrNull { it.episodeId != afterEpisodeId && it.url != null }
+        .firstOrNull { it.episodeId != afterEpisodeId }
 }
