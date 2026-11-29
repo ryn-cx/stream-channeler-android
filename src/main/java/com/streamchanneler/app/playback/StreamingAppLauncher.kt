@@ -15,7 +15,7 @@ import com.streamchanneler.app.streamingapps.findStreamingSite
 sealed class playVideoResult {
     // TODO: Validate
     data class Launched(
-        val launchedPackageName: String?,
+        val launchedPackageName: String,
         val launchedStreamingApp: StreamingApp?,
     ) : playVideoResult()
 

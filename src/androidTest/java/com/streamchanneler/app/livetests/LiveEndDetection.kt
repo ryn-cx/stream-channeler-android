@@ -11,7 +11,6 @@ import com.streamchanneler.app.playback.endrules.P2MediaIdChange
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
 import com.streamchanneler.app.playback.endrules.P7PositionReset
 import com.streamchanneler.app.playback.endrules.PlaybackEndRule
-import com.streamchanneler.app.playback.endrules.P9ReportedDuration
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.streamingapps.StreamingApp
@@ -131,7 +130,6 @@ class LiveEndDetection(
             "P3StoppedSession" to { P3StoppedSession() },
             "P2MediaIdChange" to ::P2MediaIdChange,
             "P1MediaTitleChange" to { P1MediaTitleChange() },
-            "P9ReportedDuration" to ::P9ReportedDuration,
         )
 
         // TODO: Validate

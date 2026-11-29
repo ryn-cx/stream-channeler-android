@@ -84,7 +84,7 @@ class VideoPlayer(
     fun followLaunchedVideo(videoLaunch: playVideoResult.Launched, activePlayback: ActivePlayback) {
         val launchedStreamingApp = videoLaunch.launchedStreamingApp
         armProfilePicker(launchedStreamingApp, activePlayback.playingVideo)
-        if (!PlaybackMonitor.hasNotificationListenerAccess(applicationContext)) {
+        if (launchedStreamingApp == null || !PlaybackMonitor.hasNotificationListenerAccess(applicationContext)) {
             playbackMonitor.rememberPlaybackWithoutMonitoring(activePlayback)
             return
         }

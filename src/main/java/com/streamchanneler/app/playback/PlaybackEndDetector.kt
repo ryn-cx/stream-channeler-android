@@ -14,9 +14,6 @@ enum class WatchStatus {
 }
 
 // TODO: Validate
-const val PLAYBACK_END_SLACK = 2_000L
-
-// TODO: Validate
 class PlaybackEndDetector(
     private val launchedAt: Long,
     private val videoDuration: Long?,
