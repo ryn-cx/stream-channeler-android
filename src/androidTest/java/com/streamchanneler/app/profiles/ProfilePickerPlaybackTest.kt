@@ -197,7 +197,7 @@ class ProfilePickerPlaybackTest(private val streamingAppKey: String) {
             "netflix" to "Netflix",
             "peacock" to "Peacock",
             "paramount_plus" to "Paramount+",
-            "prime_video" to "Amazon",
+            "prime_video" to "Prime Video",
             "pluto_tv" to "Pluto TV",
             "tubi" to "Tubi",
             "youtube" to "YouTube",

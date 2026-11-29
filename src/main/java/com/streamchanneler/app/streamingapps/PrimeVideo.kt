@@ -19,7 +19,7 @@ private fun watchLink(video: GuideVideo): String? {
 
 // TODO: Validate
 val primeVideoSite = StreamingSite(
-    pluginKey = "Amazon",
+    pluginKey = "Prime Video",
     apps = listOf(
         // TODO: Validate
         StreamingApp(
