@@ -9,9 +9,7 @@ import com.streamchanneler.app.playback.WatchStatus
 import com.streamchanneler.app.playback.mediaSessionObservationOfController
 import com.streamchanneler.app.playback.endrules.P2MediaIdChange
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
-import com.streamchanneler.app.playback.endrules.P6NextPlayerVideo
 import com.streamchanneler.app.playback.endrules.P7PositionReset
-import com.streamchanneler.app.playback.endrules.P8GuideLength
 import com.streamchanneler.app.playback.endrules.PlaybackEndRule
 import com.streamchanneler.app.playback.endrules.P9ReportedDuration
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
@@ -134,13 +132,11 @@ class LiveEndDetection(
             "P2MediaIdChange" to ::P2MediaIdChange,
             "P1MediaTitleChange" to { P1MediaTitleChange() },
             "P9ReportedDuration" to ::P9ReportedDuration,
-            "P6NextPlayerVideo" to ::P6NextPlayerVideo,
         )
 
         // TODO: Validate
         val GUIDE_LENGTH_RULE_BUILDERS: Map<String, () -> PlaybackEndRule> = mapOf(
             "P7PositionReset" to ::P7PositionReset,
-            "P8GuideLength" to ::P8GuideLength,
         )
     }
 }
