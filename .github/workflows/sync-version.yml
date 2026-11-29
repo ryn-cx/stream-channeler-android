@@ -1,0 +1,42 @@
+# TODO: Validate
+# Publishing a GitHub release sets the default version name in build.gradle.kts to the release tag without its
+# leading "v", and commits that change to master. Local builds then report the latest released version.
+name: sync-version
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  sync-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+
+      - name: Set the default version name
+        env:
+          RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          release_version_name="${RELEASE_TAG_NAME#v}"
+          sed -i -E "s/(versionName = providers\.gradleProperty\(\"versionName\"\)\.orNull \?: )\"[^\"]*\"/\1\"$release_version_name\"/" build.gradle.kts
+          if ! grep -q "?: \"$release_version_name\"" build.gradle.kts; then
+            echo "::error::The versionName line in build.gradle.kts was not found."
+            exit 1
+          fi
+
+      - name: Commit the new version name
+        env:
+          RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          if git diff --quiet; then
+            echo "The default version name already matches $RELEASE_TAG_NAME."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Set the default version name to ${RELEASE_TAG_NAME#v}."
+          git push origin master
