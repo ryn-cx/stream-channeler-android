@@ -43,23 +43,23 @@ class VideoPlayer(
     private val profilePicker: ProfilePicker,
 ) {
     // TODO: Validate
-    fun playVideo(launchingContext: Context, channel: GuideChannel, video: GuideVideo): VideoLaunchResult {
+    fun playVideo(launchingContext: Context, channel: GuideChannel, video: GuideVideo): playVideoResult {
         val videoLaunchResult = launchAndFollowVideo(launchingContext, channel, video)
-        if (videoLaunchResult is VideoLaunchResult.Launched) warmUpOrShutDownUpNextAnnouncer()
+        if (videoLaunchResult is playVideoResult.Launched) warmUpOrShutDownUpNextAnnouncer()
         return videoLaunchResult
     }
 
     // TODO: Validate
-    private fun launchAndFollowVideo(launchingContext: Context, channel: GuideChannel, video: GuideVideo): VideoLaunchResult {
+    private fun launchAndFollowVideo(launchingContext: Context, channel: GuideChannel, video: GuideVideo): playVideoResult {
         val archiveVideoLink = ArchiveOrgVideos.archiveVideoLinkOfGuideVideo(video)
         if (archiveVideoLink != null) {
             val ownPackageName = applicationContext.packageName
             playbackMonitor.rememberPlaybackWithoutMonitoring(newMonitoredActivePlayback(channel, video, ownPackageName))
             launchingContext.startActivity(ArchivePlayerActivity.playArchiveVideoIntent(launchingContext, archiveVideoLink, video.title))
-            return VideoLaunchResult.Launched(ownPackageName, launchedStreamingApp = null)
+            return playVideoResult.Launched(ownPackageName, launchedStreamingApp = null)
         }
-        val streamingAppLaunchResult = StreamingAppLauncher.launchVideo(launchingContext, video)
-        if (streamingAppLaunchResult is VideoLaunchResult.Launched) {
+        val streamingAppLaunchResult = StreamingAppLauncher.playVideo(launchingContext, video)
+        if (streamingAppLaunchResult is playVideoResult.Launched) {
             val launchedActivePlayback = newMonitoredActivePlayback(channel, video, streamingAppLaunchResult.launchedPackageName)
             followLaunchedVideo(streamingAppLaunchResult, launchedActivePlayback)
         }
@@ -67,21 +67,21 @@ class VideoPlayer(
     }
 
     // TODO: Validate
-    fun launchVideoAndPickProfile(launchingContext: Context, video: GuideVideo): VideoLaunchResult {
-        val videoLaunchResult = StreamingAppLauncher.launchVideo(launchingContext, video)
-        if (videoLaunchResult is VideoLaunchResult.Launched) armProfilePicker(videoLaunchResult.launchedStreamingApp, video)
+    fun launchVideoAndPickProfile(launchingContext: Context, video: GuideVideo): playVideoResult {
+        val videoLaunchResult = StreamingAppLauncher.playVideo(launchingContext, video)
+        if (videoLaunchResult is playVideoResult.Launched) armProfilePicker(videoLaunchResult.launchedStreamingApp, video)
         return videoLaunchResult
     }
 
     // TODO: Validate
     private fun armProfilePicker(launchedStreamingApp: StreamingApp?, launchedVideo: GuideVideo?) {
         profilePicker.arm(launchedStreamingApp) {
-            if (launchedVideo != null) StreamingAppLauncher.launchVideo(applicationContext, launchedVideo)
+            if (launchedVideo != null) StreamingAppLauncher.playVideo(applicationContext, launchedVideo)
         }
     }
 
     // TODO: Validate
-    fun followLaunchedVideo(videoLaunch: VideoLaunchResult.Launched, activePlayback: ActivePlayback) {
+    fun followLaunchedVideo(videoLaunch: playVideoResult.Launched, activePlayback: ActivePlayback) {
         val launchedStreamingApp = videoLaunch.launchedStreamingApp
         armProfilePicker(launchedStreamingApp, activePlayback.playingVideo)
         if (!PlaybackMonitor.hasNotificationListenerAccess(applicationContext)) {

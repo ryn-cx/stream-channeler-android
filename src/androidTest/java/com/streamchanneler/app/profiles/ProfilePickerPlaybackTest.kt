@@ -7,7 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.ActivePlayback
 import com.streamchanneler.app.playback.PlaybackMonitor
-import com.streamchanneler.app.playback.VideoLaunchResult
+import com.streamchanneler.app.playback.playVideoResult
 import com.streamchanneler.app.playback.StreamingAppLauncher
 import com.streamchanneler.app.profiles.ProfilePickerStageTimeline.Companion.APP_OPENED_STAGE_NAME
 import com.streamchanneler.app.profiles.ProfilePickerStageTimeline.Companion.LINK_OPENED_STAGE_NAME
@@ -138,9 +138,9 @@ class ProfilePickerPlaybackTest(private val streamingAppKey: String) {
             sourceKey = "test",
         )
         val episodeLaunchFailureReason = StreamingTestDevice.runOnMainThreadAndWait {
-            when (val episodeLaunchResult = StreamingAppLauncher.launchVideo(targetContext, episodeVideo)) {
-                is VideoLaunchResult.Failed -> episodeLaunchResult.reason
-                is VideoLaunchResult.Launched -> {
+            when (val episodeLaunchResult = StreamingAppLauncher.playVideo(targetContext, episodeVideo)) {
+                is playVideoResult.Failed -> episodeLaunchResult.reason
+                is playVideoResult.Launched -> {
                     val testActivePlayback = ActivePlayback(
                         channelId = TEST_EPISODE_ID,
                         channelName = TEST_EPISODE_ID,

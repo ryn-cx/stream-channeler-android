@@ -37,7 +37,7 @@ import com.streamchanneler.app.playback.ActivePlayback
 import com.streamchanneler.app.playback.PlaybackMonitor
 import com.streamchanneler.app.playback.PlaybackOutcome
 import com.streamchanneler.app.playback.VideoEndResult
-import com.streamchanneler.app.playback.VideoLaunchResult
+import com.streamchanneler.app.playback.playVideoResult
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.actionButton
@@ -758,8 +758,8 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
     // TODO: Validate
     private fun launchVideo(channel: GuideChannel, video: GuideVideo) {
         when (val launchResult = app.videoPlayer.playVideo(this, channel, video)) {
-            is VideoLaunchResult.Failed -> showStatusMessage(launchResult.reason)
-            is VideoLaunchResult.Launched -> markStartedVideoWatchedIfEnabled(channel, video)
+            is playVideoResult.Failed -> showStatusMessage(launchResult.reason)
+            is playVideoResult.Launched -> markStartedVideoWatchedIfEnabled(channel, video)
         }
     }
 

@@ -21,7 +21,7 @@ import androidx.core.content.ContextCompat
 import com.streamchanneler.app.BuildConfig
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.mediasessions.MediaSessions
-import com.streamchanneler.app.playback.VideoLaunchResult
+import com.streamchanneler.app.playback.playVideoResult
 import com.streamchanneler.app.streamChannelerApp
 import java.io.File
 
@@ -93,8 +93,8 @@ class DebugLogger(private val accessibilityService: AccessibilityService, privat
         )
         val videoLaunchResult = streamChannelerApp.videoPlayer.launchVideoAndPickProfile(accessibilityService, requestedVideo)
         val openVideoResultText = when (videoLaunchResult) {
-            is VideoLaunchResult.Launched -> "opened in ${videoLaunchResult.launchedPackageName}"
-            is VideoLaunchResult.Failed -> "failed: ${videoLaunchResult.reason}"
+            is playVideoResult.Launched -> "opened in ${videoLaunchResult.launchedPackageName}"
+            is playVideoResult.Failed -> "failed: ${videoLaunchResult.reason}"
         }
         Log.i(TAG, "OPEN_VIDEO $openVideoRequestId: $openVideoResultText")
     }

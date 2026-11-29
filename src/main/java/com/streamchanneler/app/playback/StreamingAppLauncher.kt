@@ -12,15 +12,15 @@ import com.streamchanneler.app.streamingapps.StreamingApp
 import com.streamchanneler.app.streamingapps.findStreamingSite
 
 // TODO: Validate
-sealed class VideoLaunchResult {
+sealed class playVideoResult {
     // TODO: Validate
     data class Launched(
         val launchedPackageName: String?,
         val launchedStreamingApp: StreamingApp?,
-    ) : VideoLaunchResult()
+    ) : playVideoResult()
 
     // TODO: Validate
-    data class Failed(val reason: String) : VideoLaunchResult()
+    data class Failed(val reason: String) : playVideoResult()
 }
 
 // TODO: Validate
@@ -29,28 +29,33 @@ object StreamingAppLauncher {
     private const val TAG = "StreamingAppLauncher"
 
     // TODO: Validate
-    fun launchVideo(context: Context, video: GuideVideo): VideoLaunchResult {
-        val videoUrl = video.url
-        val streamingSite = findStreamingSite(video)
-            ?: return VideoLaunchResult.Failed("No streaming app is set up to open $videoUrl")
+    /** Opens the video in its app. */
+    fun playVideo(context: Context, video: GuideVideo): playVideoResult {
+        val streamingSite =
+            findStreamingSite(video)
+                // The is only possible if the user is using an old version of the app that does not support a new
+                // plugin that was added to the backend.
+                ?: return playVideoResult.Failed("This version of the app does not support the URL $video.url")
+
         val installedStreamingApp = streamingSite.apps.firstOrNull { it.isInstalled(context.packageManager) }
-            ?: return VideoLaunchResult.Failed("Install ${streamingSite.pluginKey} to play this video.")
-        return launchVideoInStreamingApp(context, installedStreamingApp, video, Uri.parse(videoUrl))
-            ?: VideoLaunchResult.Failed("${streamingSite.pluginKey} could not open this video.")
+            ?: return playVideoResult.Failed("Install ${streamingSite.pluginKey} to play this video.")
+
+        return playVideoInApp(context, installedStreamingApp, video, Uri.parse(video.url))
+            ?:playVideoResult.Failed("${streamingSite.pluginKey} could not open this video.")
     }
 
     // TODO: Validate
-    private fun launchVideoInStreamingApp(
+    private fun playVideoInApp(
         context: Context,
         installedStreamingApp: StreamingApp,
         video: GuideVideo,
         videoWebUri: Uri,
-    ): VideoLaunchResult.Launched? {
+    ): playVideoResult.Launched? {
         val videoAppLink = installedStreamingApp.appLink(video)
         val isAppLinkIntentUrl = videoAppLink?.startsWith("intent:") == true
         if (videoAppLink != null && isAppLinkIntentUrl) {
             launchAppIntentUrl(context, videoAppLink, installedStreamingApp)?.let { launchedPackageName ->
-                return VideoLaunchResult.Launched(launchedPackageName, installedStreamingApp)
+                return playVideoResult.Launched(launchedPackageName, installedStreamingApp)
             }
         }
         val videoUri = videoAppLink?.takeUnless { isAppLinkIntentUrl }?.let(Uri::parse) ?: videoWebUri
@@ -61,7 +66,7 @@ object StreamingAppLauncher {
             Log.i(TAG, "Closed $installedPackageName so it starts fresh with the link")
         }
         if (!startActivityLoggingRefusals(context, appIntent, installedPackageName, videoUri.toString())) return null
-        return VideoLaunchResult.Launched(installedPackageName, installedStreamingApp)
+        return playVideoResult.Launched(installedPackageName, installedStreamingApp)
     }
 
     // TODO: Validate
@@ -98,5 +103,12 @@ object StreamingAppLauncher {
     private fun viewIntent(videoUri: Uri, streamingApp: StreamingApp?): Intent =
         Intent(Intent.ACTION_VIEW, videoUri)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .apply { streamingApp?.launchExtras?.forEach { (extraName, extraValue) -> putExtra(extraName, extraValue) } }
+            .apply {
+                streamingApp?.launchExtras?.forEach { (extraName, extraValue) ->
+                    putExtra(
+                        extraName,
+                        extraValue
+                    )
+                }
+            }
 }
