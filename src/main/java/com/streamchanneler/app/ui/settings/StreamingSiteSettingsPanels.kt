@@ -2,14 +2,12 @@
 package com.streamchanneler.app.ui.settings
 
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.widget.LinearLayout
 import com.streamchanneler.app.screenautomation.ScreenAutomationService
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.streamingapps.ALL_STREAMING_SITES
 import com.streamchanneler.app.streamingapps.PlayNextEpisodeWhen
-import com.streamchanneler.app.streamingapps.StreamingApp
 import com.streamchanneler.app.streamingapps.StreamingApps
 import com.streamchanneler.app.streamingapps.StreamingSite
 import com.streamchanneler.app.streamingapps.StreamingSiteSettings
@@ -17,6 +15,8 @@ import com.streamchanneler.app.streamingapps.StreamingSiteToggleSetting
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.unfocusableTextLabel
+import java.io.IOException
+import kotlin.concurrent.thread
 
 // TODO: Validate
 internal class StreamingSiteSettingsPanels(
@@ -41,6 +41,8 @@ internal class StreamingSiteSettingsPanels(
         .filter { profileStreamingApp -> profileStreamingApp.pinEntry != null }
         .distinctBy { profileStreamingApp -> profileStreamingApp.site.pluginKey }
     // TODO: Validate
+    private val pluginKeyToSiteFaviconDrawables = mutableMapOf<String, MutableList<SiteFaviconDrawable>>()
+    // TODO: Validate
     private var allAppsUnsavedProfileName: String? = null
     // TODO: Validate
     private var allAppsUnsavedProfilePin: String? = null
@@ -49,8 +51,9 @@ internal class StreamingSiteSettingsPanels(
     fun addTabs(settingsTabs: SettingsTabs) {
         settingsTabs.addTab("All streaming apps", null, allAppsPanelColumn())
         for (streamingSite in streamingSites) {
-            settingsTabs.addTab(streamingSite.pluginKey, installedAppIcon(streamingSite.apps), sitePanelColumn(streamingSite))
+            settingsTabs.addTab(streamingSite.pluginKey, siteFavicon(streamingSite), sitePanelColumn(streamingSite))
         }
+        loadSiteFavicons()
     }
 
     // TODO: Validate
@@ -94,7 +97,7 @@ internal class StreamingSiteSettingsPanels(
         if (streamingAppsPickingProfilesByName.isNotEmpty()) {
             settingRows.addRowWithSaveButton(
                 allAppsPanelColumn,
-                streamingAppIcons = streamingAppsPickingProfilesByName.mapNotNull { installedAppIcon(listOf(it)) },
+                streamingAppIcons = streamingAppsPickingProfilesByName.map { siteFavicon(it.site) },
                 settingLabel = "Profile name in every app",
                 settingRowEnd = { SettingRowEnd.Value(allAppsProfileNameLabel()) },
                 hasUnsavedChange = { allAppsUnsavedProfileName != null },
@@ -115,7 +118,7 @@ internal class StreamingSiteSettingsPanels(
         if (streamingAppsTakingProfilePins.isNotEmpty()) {
             settingRows.addRowWithSaveButton(
                 allAppsPanelColumn,
-                streamingAppIcons = streamingAppsTakingProfilePins.mapNotNull { installedAppIcon(listOf(it)) },
+                streamingAppIcons = streamingAppsTakingProfilePins.map { siteFavicon(it.site) },
                 settingLabel = "Profile PIN in every app",
                 settingRowEnd = { SettingRowEnd.Value(allAppsProfilePinLabel()) },
                 hasUnsavedChange = { allAppsUnsavedProfilePin != null },
@@ -148,7 +151,7 @@ internal class StreamingSiteSettingsPanels(
         var unsavedIsOn: Boolean? = null
         settingRows.addRowWithSaveButton(
             allAppsPanelColumn,
-            streamingAppIcons = sitesWithSetting.mapNotNull { installedAppIcon(it.apps) },
+            streamingAppIcons = sitesWithSetting.map(::siteFavicon),
             settingLabel = settingLabel,
             settingRowEnd = {
                 SettingRowEnd.Switch(
@@ -245,14 +248,32 @@ internal class StreamingSiteSettingsPanels(
     }
 
     // TODO: Validate
-    private fun installedAppIcon(streamingApps: List<StreamingApp>): Drawable? =
-        streamingApps.firstNotNullOfOrNull { streamingApp ->
-            try {
-                activity.packageManager.getApplicationIcon(streamingApp.packageName)
-            } catch (_: PackageManager.NameNotFoundException) {
-                null
+    // Each tab and row gets its own drawable because each one sets its own icon size on it.
+    private fun siteFavicon(streamingSite: StreamingSite): Drawable =
+        SiteFaviconDrawable().also { siteFaviconDrawable ->
+            pluginKeyToSiteFaviconDrawables.getOrPut(streamingSite.pluginKey) { mutableListOf() }.add(siteFaviconDrawable)
+        }
+
+    // TODO: Validate
+    private fun loadSiteFavicons() {
+        val app = activity.streamChannelerApp
+        thread {
+            val pluginKeyToFaviconUrl = try {
+                app.api.fetchPluginKeyToFaviconUrl()
+            } catch (_: IOException) {
+                return@thread
+            }
+            activity.runOnUiThread {
+                for ((pluginKey, siteFaviconDrawables) in pluginKeyToSiteFaviconDrawables) {
+                    app.imageLoader.loadBitmap(pluginKeyToFaviconUrl[pluginKey]) { faviconBitmap ->
+                        for (siteFaviconDrawable in siteFaviconDrawables) siteFaviconDrawable.faviconBitmap = faviconBitmap
+                        // The row icons are image spans, which only redraw when their row's text is set again.
+                        settingRows.writeRows()
+                    }
+                }
             }
         }
+    }
 
     // TODO: Validate
     private fun siteSettings(streamingSite: StreamingSite): StreamingSiteSettings =

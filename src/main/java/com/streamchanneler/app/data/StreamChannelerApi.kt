@@ -129,6 +129,13 @@ class StreamChannelerApi(
         }
     }
 
+    fun fetchPluginKeyToFaviconUrl(): Map<String, String?> {
+        val pluginFaviconsJson = JSONArray(sendApiRequest("GET", apiUrl("/plugins/favicons"), AuthorizationMode.NONE))
+        return pluginFaviconsJson.toJsonObjectList().associate { pluginFaviconJson ->
+            pluginFaviconJson.getString("key") to absoluteAssetUrl(pluginFaviconJson.optNullableString("favicon_url"))
+        }
+    }
+
     // TODO: Validate
     fun updateAccountSourcePreferences(sourcePreferencesJson: JSONArray) {
         sendApiRequest(
