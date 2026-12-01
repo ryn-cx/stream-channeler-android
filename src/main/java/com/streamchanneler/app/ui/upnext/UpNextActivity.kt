@@ -24,6 +24,7 @@ import androidx.activity.OnBackPressedCallback
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.UpNextAnnouncer
 import com.streamchanneler.app.streamChannelerApp
+import com.streamchanneler.app.ui.common.AutoScrollingTextLine
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.actionButton
 import com.streamchanneler.app.ui.common.centeredTextLabel
@@ -150,12 +151,12 @@ class UpNextActivity : ComponentActivity() {
                 LinearLayout.LayoutParams(dp(thumbnailWidth), dp(thumbnailWidth * 9 / 16)).apply { topMargin = dp(10) },
             )
             addView(
-                twoLineCenteredLabel(announcedVideo.title.orEmpty(), titleTextSize, UiColors.TEXT, isBold = true),
+                autoScrollingCenteredLine(announcedVideo.title.orEmpty(), titleTextSize, UiColors.TEXT, isBold = true),
                 fullWidthLayoutParams(12),
             )
             if (!announcedVideo.subtitle.isNullOrEmpty()) {
                 addView(
-                    twoLineCenteredLabel(announcedVideo.subtitle, titleTextSize * 0.65f, UiColors.TEXT_SECONDARY),
+                    autoScrollingCenteredLine(announcedVideo.subtitle, titleTextSize * 0.65f, UiColors.TEXT_SECONDARY),
                     fullWidthLayoutParams(4),
                 )
             }
@@ -165,6 +166,11 @@ class UpNextActivity : ComponentActivity() {
     // TODO: Validate
     private fun twoLineCenteredLabel(text: String, textSize: Float, color: Int, isBold: Boolean = false): TextView =
         centeredTextLabel(text, textSize, color, isBold).apply { maxLines = 2 }
+
+    // TODO: Validate
+    /** Return a centered single line that scrolls sideways when it is too wide to fit. */
+    private fun autoScrollingCenteredLine(text: String, textSize: Float, color: Int, isBold: Boolean = false): AutoScrollingTextLine =
+        AutoScrollingTextLine(this, centeredTextLabel(text, textSize, color, isBold))
 
     // TODO: Validate
     private fun schedulePlayingUpNextVideo(delay: Long) {
