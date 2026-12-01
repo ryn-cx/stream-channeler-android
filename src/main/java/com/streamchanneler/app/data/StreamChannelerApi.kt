@@ -296,6 +296,7 @@ class StreamChannelerApi(
             description = episodeJson.optNullableString("description"),
             sourceKey = sourceJson.getString("key"),
             mediaType = titleJson.optNullableString("media_type"),
+            linkedTmdbEpisodeId = if (isLinkedToTmdbEpisode) episodeJson.optNullableString("tmdb_record_episode_id") else null,
         )
     }
 

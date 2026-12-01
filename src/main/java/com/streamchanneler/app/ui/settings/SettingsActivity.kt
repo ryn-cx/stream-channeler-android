@@ -22,6 +22,7 @@ import com.streamchanneler.app.data.AfterVideoEnds
 import com.streamchanneler.app.data.DEFAULT_GUIDE_DETAILS_HEIGHT
 import com.streamchanneler.app.data.DEFAULT_ZOOM
 import com.streamchanneler.app.data.EpisodeTitleChoice
+import com.streamchanneler.app.data.SubDubChoice
 import com.streamchanneler.app.playback.ForegroundReturner
 import com.streamchanneler.app.playback.PlaybackWatcherService
 import com.streamchanneler.app.playback.UpNextAnnouncer
@@ -107,6 +108,7 @@ class SettingsActivity : Activity() {
         addPlaybackRows(generalPanelColumn)
         addGuideRows(generalPanelColumn)
         addEpisodeTitleRows(generalPanelColumn)
+        addDuplicateEpisodeRows(generalPanelColumn)
         addPermissionRows(generalPanelColumn)
         addUpdateRows(generalPanelColumn)
         addAccountAndDebuggingRows(generalPanelColumn)
@@ -246,6 +248,33 @@ class SettingsActivity : Activity() {
                     SettingRowEnd.Switch(onOrOffSettingSwitchState(localAppStorage.episodeTitleChoice == episodeTitleChoice))
                 },
                 onChosen = { localAppStorage.episodeTitleChoice = episodeTitleChoice },
+            )
+        }
+    }
+
+    // TODO: Validate
+    private fun addDuplicateEpisodeRows(generalPanelColumn: LinearLayout) {
+        val localAppStorage = app.localAppStorage
+        generalPanelColumn.addView(sectionHeading("Duplicate Episodes"))
+        generalPanelColumn.addView(
+            settingsNote(
+                "When Show Potentially Duplicate Episodes is off, an episode is hidden when the episode just before " +
+                    "it is on the same site, is linked to the same TMDB episode, and has the same name on that site. " +
+                    "Subtitled and dubbed versions are not counted as duplicates. Allow Dub/Sub picks which version " +
+                    "to show when a site lists an episode both subtitled and dubbed, and an episode with no other " +
+                    "version is always shown. Allow Dub/Sub only applies while signed in. Saved on this device only.",
+            ),
+            rowSpacingLayoutParams(),
+        )
+        addSwitchRow(generalPanelColumn, "Show Potentially Duplicate Episodes", localAppStorage::showsPotentialDuplicateEpisodes)
+        for (subDubChoice in SubDubChoice.entries) {
+            settingRows.addRow(
+                generalPanelColumn,
+                settingLabel = { subDubChoice.settingLabel },
+                settingRowEnd = {
+                    SettingRowEnd.Switch(onOrOffSettingSwitchState(localAppStorage.subDubChoice == subDubChoice))
+                },
+                onChosen = { localAppStorage.subDubChoice = subDubChoice },
             )
         }
     }
