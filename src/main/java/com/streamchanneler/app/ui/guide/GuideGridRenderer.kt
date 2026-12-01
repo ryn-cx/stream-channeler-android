@@ -14,6 +14,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.LruCache
+import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.data.formatNumberWithoutTrailingZero
 import com.streamchanneler.app.ui.common.ImageLoader
@@ -46,6 +47,7 @@ internal class GuideGridDrawState(
     val emptyMessage: String,
     val isCondensed: Boolean,
     val showsSourceLogos: Boolean,
+    val episodeTitleChoice: EpisodeTitleChoice,
 )
 
 // TODO: Validate
@@ -327,9 +329,17 @@ internal class GuideGridRenderer(
     }
 
     // TODO: Validate
-    fun videoTextFittingLength(video: GuideVideo, isCondensed: Boolean, showsSourceLogos: Boolean): Int {
-        var widestTextWidth = videoTitlePaint.measureText(video.title ?: "")
-        if (!isCondensed) widestTextWidth = max(widestTextWidth, videoSubtitlePaint.measureText(video.subtitle))
+    fun videoTextFittingLength(
+        video: GuideVideo,
+        isCondensed: Boolean,
+        showsSourceLogos: Boolean,
+        episodeTitleChoice: EpisodeTitleChoice,
+    ): Int {
+        val shownGuideButtonTitles = video.guideButtonTitles(episodeTitleChoice)
+        var widestTextWidth = videoTitlePaint.measureText(shownGuideButtonTitles.titleName ?: "")
+        if (!isCondensed) {
+            widestTextWidth = max(widestTextWidth, videoSubtitlePaint.measureText(shownGuideButtonTitles.episodeLabel))
+        }
         val faviconWidth = if (showsSourceLogos && video.faviconUrl != null) faviconSize + faviconTextGap else 0f
         val cellWidth = cellPadding * 2 + faviconWidth + widestTextWidth + 1
         return max(1, ceil(cellWidth / pixelsPerMinute).toInt())
@@ -345,6 +355,7 @@ internal class GuideGridRenderer(
         rowTop: Float,
     ) {
         val video = scheduledVideo.video
+        val shownGuideButtonTitles = video.guideButtonTitles(drawState.episodeTitleChoice)
         setReusableRectToCell(drawState, scheduledVideo.startMinute, scheduledVideo.length, rowTop)
 
         val isFocusedCell = rowIndex == drawState.focusedRowIndex && videoIndex == drawState.focusedVideoIndex
@@ -386,10 +397,10 @@ internal class GuideGridRenderer(
             } else {
                 reusableRect.centerY() - context.dpFloat(3f)
             }
-            canvas.drawText(ellipsize(video.title ?: "", videoTitlePaint, availableTextWidth), textLeft, titleBaseline, videoTitlePaint)
+            canvas.drawText(ellipsize(shownGuideButtonTitles.titleName ?: "", videoTitlePaint, availableTextWidth), textLeft, titleBaseline, videoTitlePaint)
             if (!drawState.isCondensed) {
                 val subtitleBaseline = reusableRect.centerY() + context.dpFloat(13f)
-                canvas.drawText(ellipsize(video.subtitle, videoSubtitlePaint, availableTextWidth), textLeft, subtitleBaseline, videoSubtitlePaint)
+                canvas.drawText(ellipsize(shownGuideButtonTitles.episodeLabel, videoSubtitlePaint, availableTextWidth), textLeft, subtitleBaseline, videoSubtitlePaint)
             }
         }
         canvas.restore()

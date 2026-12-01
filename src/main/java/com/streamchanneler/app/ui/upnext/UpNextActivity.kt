@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.UpNextAnnouncer
 import com.streamchanneler.app.streamChannelerApp
@@ -253,16 +254,24 @@ class UpNextActivity : ComponentActivity() {
         private const val LONGEST_ANNOUNCEMENT_DURATION = 30_000L
 
         // TODO: Validate
-        fun upNextAnnouncementIntent(context: Context, channelName: String?, nextVideo: GuideVideo, followingVideo: GuideVideo?): Intent {
+        fun upNextAnnouncementIntent(
+            context: Context,
+            channelName: String?,
+            nextVideo: GuideVideo,
+            followingVideo: GuideVideo?,
+            episodeTitleChoice: EpisodeTitleChoice,
+        ): Intent {
+            val nextVideoGuideButtonTitles = nextVideo.guideButtonTitles(episodeTitleChoice)
             val upNextIntent = Intent(context, UpNextActivity::class.java)
                 .putExtra(EXTRA_CHANNEL_NAME, channelName)
-                .putExtra(EXTRA_VIDEO_TITLE, nextVideo.title)
-                .putExtra(EXTRA_VIDEO_SUBTITLE, nextVideo.subtitle)
+                .putExtra(EXTRA_VIDEO_TITLE, nextVideoGuideButtonTitles.titleName)
+                .putExtra(EXTRA_VIDEO_SUBTITLE, nextVideoGuideButtonTitles.episodeLabel)
                 .putExtra(EXTRA_THUMBNAIL_URL, nextVideo.thumbnailUrl)
             if (followingVideo != null) {
+                val followingVideoGuideButtonTitles = followingVideo.guideButtonTitles(episodeTitleChoice)
                 upNextIntent
-                    .putExtra(EXTRA_FOLLOWING_VIDEO_TITLE, followingVideo.title.orEmpty())
-                    .putExtra(EXTRA_FOLLOWING_VIDEO_SUBTITLE, followingVideo.subtitle)
+                    .putExtra(EXTRA_FOLLOWING_VIDEO_TITLE, followingVideoGuideButtonTitles.titleName.orEmpty())
+                    .putExtra(EXTRA_FOLLOWING_VIDEO_SUBTITLE, followingVideoGuideButtonTitles.episodeLabel)
                     .putExtra(EXTRA_FOLLOWING_THUMBNAIL_URL, followingVideo.thumbnailUrl)
             }
             return upNextIntent

@@ -55,7 +55,10 @@ class VideoPlayer(
         if (archiveVideoLink != null) {
             val ownPackageName = applicationContext.packageName
             playbackMonitor.rememberPlaybackWithoutMonitoring(newMonitoredActivePlayback(channel, video, ownPackageName))
-            launchingContext.startActivity(ArchivePlayerActivity.playArchiveVideoIntent(launchingContext, archiveVideoLink, video.title))
+            val shownVideoTitleName = video.guideButtonTitles(localAppStorage.episodeTitleChoice).titleName
+            launchingContext.startActivity(
+                ArchivePlayerActivity.playArchiveVideoIntent(launchingContext, archiveVideoLink, shownVideoTitleName),
+            )
             return playVideoResult.Launched(ownPackageName, launchedStreamingApp = null)
         }
         val streamingAppLaunchResult = StreamingAppLauncher.playVideo(launchingContext, video)

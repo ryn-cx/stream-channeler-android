@@ -19,6 +19,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.ContextCompat
 import com.streamchanneler.app.BuildConfig
+import com.streamchanneler.app.data.EpisodeTitles
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.mediasessions.MediaSessions
 import com.streamchanneler.app.playback.playVideoResult
@@ -79,8 +80,8 @@ class DebugLogger(private val accessibilityService: AccessibilityService, privat
         }
         val requestedVideo = GuideVideo(
             episodeId = "capture",
-            title = null,
-            subtitle = "",
+            sourceTitles = EpisodeTitles(null, null, null, null, null, null, null),
+            tmdbTitles = null,
             url = openVideoIntent.getStringExtra(URL_EXTRA).orEmpty(),
             episodeKey = openVideoIntent.getStringExtra(EPISODE_KEY_EXTRA),
             duration = null,
@@ -90,6 +91,7 @@ class DebugLogger(private val accessibilityService: AccessibilityService, privat
             watched = false,
             titleId = "capture",
             sourceKey = "capture",
+            mediaType = null,
         )
         val videoLaunchResult = streamChannelerApp.videoPlayer.launchVideoAndPickProfile(accessibilityService, requestedVideo)
         val openVideoResultText = when (videoLaunchResult) {

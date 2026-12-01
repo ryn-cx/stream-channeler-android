@@ -4,6 +4,7 @@ package com.streamchanneler.app.profiles
 import android.content.Context
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
+import com.streamchanneler.app.data.EpisodeTitles
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.ActivePlayback
 import com.streamchanneler.app.playback.PlaybackMonitor
@@ -125,8 +126,8 @@ class ProfilePickerPlaybackTest(private val streamingAppKey: String) {
     private fun openEpisodeLinkThroughTheApp() {
         val episodeVideo = GuideVideo(
             episodeId = TEST_EPISODE_ID,
-            title = null,
-            subtitle = "",
+            sourceTitles = EpisodeTitles(null, null, null, null, null, null, null),
+            tmdbTitles = null,
             url = streamingAppTestSecrets.episodeUrl,
             episodeKey = streamingAppTestSecrets.episodeKey,
             duration = null,
@@ -136,6 +137,7 @@ class ProfilePickerPlaybackTest(private val streamingAppKey: String) {
             watched = false,
             titleId = "test",
             sourceKey = "test",
+            mediaType = null,
         )
         val episodeLaunchFailureReason = StreamingTestDevice.runOnMainThreadAndWait {
             when (val episodeLaunchResult = StreamingAppLauncher.playVideo(targetContext, episodeVideo)) {

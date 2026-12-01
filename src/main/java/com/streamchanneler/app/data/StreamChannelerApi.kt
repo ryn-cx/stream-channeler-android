@@ -273,13 +273,19 @@ class StreamChannelerApi(
         val titleJson = titleIdToTitleJson.getJSONObject(seasonJson.getString("title_id"))
         val sourceJson = sourceIdToSourceJson.getJSONObject(titleJson.getString("source_id"))
         val pluginJson = pluginIdToPluginJson.getJSONObject(sourceJson.getString("plugin_id"))
+        val isLinkedToTmdbEpisode = episodeJson.optNullableString("tmdb_record_episode_id") != episodeJson.getString("id")
         return GuideVideo(
             episodeId = episodeJson.getString("id"),
-            title = titleJson.optNullableString("name"),
-            subtitle = videoSubtitle(episodeJson, seasonJson, titleJson),
+            sourceTitles = if (isLinkedToTmdbEpisode) {
+                linkedSourceEpisodeTitles(episodeJson, seasonJson, titleJson)
+            } else {
+                unlinkedEpisodeTitles(episodeJson, seasonJson, titleJson)
+            },
+            tmdbTitles = if (isLinkedToTmdbEpisode) tmdbEpisodeTitles(episodeJson) else null,
             url = episodeJson.getString("url"),
             episodeKey = episodeJson.optNullableString("key"),
-            duration = episodeJson.optNullableDouble("duration"),
+            // A linked episode's duration is TMDB's, so the source's duration fills in when TMDB has none.
+            duration = episodeJson.optNullableDouble("duration") ?: episodeJson.optNullableDouble("source_duration"),
             thumbnailUrl = absoluteAssetUrl(videoThumbnailUrl(episodeJson)),
             faviconUrl = absoluteAssetUrl(sourceJson.optNullableString("favicon_url")),
             pluginKey = pluginJson.getString("key"),
@@ -289,27 +295,48 @@ class StreamChannelerApi(
             titleId = seasonJson.getString("title_id"),
             description = episodeJson.optNullableString("description"),
             sourceKey = sourceJson.getString("key"),
+            mediaType = titleJson.optNullableString("media_type"),
         )
     }
 
     // TODO: Validate
-    private fun videoSubtitle(episodeJson: JSONObject, seasonJson: JSONObject, titleJson: JSONObject): String {
-        if (titleJson.optNullableString("media_type") == "Movie") return "Movie"
-        val tmdbEpisodeId = episodeJson.optNullableString("tmdb_episode_id")
-        val isLinkedToTmdbEpisode = tmdbEpisodeId != null && tmdbEpisodeId != episodeJson.getString("id")
-        val (seasonNumber, episodeNumber) = if (isLinkedToTmdbEpisode) {
-            episodeJson.optNullableDouble("tmdb_season_number") to episodeJson.optNullableDouble("tmdb_episode_number")
-        } else {
-            seasonJson.optNullableDouble("season_number") to episodeJson.optNullableDouble("episode_number")
-        }
-        val seasonAndEpisodeNumbering = when {
-            seasonNumber != null && episodeNumber != null ->
-                "S${formatNumberWithoutTrailingZero(seasonNumber)} Ep${formatNumberWithoutTrailingZero(episodeNumber)}"
-            episodeNumber != null -> "Ep${formatNumberWithoutTrailingZero(episodeNumber)}"
-            else -> null
-        }
-        return listOfNotNull(seasonAndEpisodeNumbering, episodeJson.optNullableString("name")).joinToString(" · ")
-    }
+    /** Return the titles of an episode that is not linked to TMDB, which keeps its own titles in its main fields. */
+    private fun unlinkedEpisodeTitles(episodeJson: JSONObject, seasonJson: JSONObject, titleJson: JSONObject): EpisodeTitles =
+        EpisodeTitles(
+            titleName = titleJson.optNullableString("name"),
+            seasonNumber = seasonJson.optNullableDouble("season_number"),
+            seasonName = seasonJson.optNullableString("name"),
+            episodeNumber = episodeJson.optNullableDouble("episode_number"),
+            episodeName = episodeJson.optNullableString("name"),
+            airDate = episodeJson.optNullableString("air_date"),
+            duration = episodeJson.optNullableDouble("duration"),
+        )
+
+    // TODO: Validate
+    /** Return the source website's titles of an episode that is linked to TMDB. */
+    private fun linkedSourceEpisodeTitles(episodeJson: JSONObject, seasonJson: JSONObject, titleJson: JSONObject): EpisodeTitles =
+        EpisodeTitles(
+            titleName = episodeJson.optNullableString("source_title_name") ?: titleJson.optNullableString("name"),
+            seasonNumber = episodeJson.optNullableDouble("source_season_number"),
+            seasonName = episodeJson.optNullableString("source_season_name") ?: seasonJson.optNullableString("name"),
+            episodeNumber = episodeJson.optNullableDouble("source_episode_number"),
+            episodeName = episodeJson.optNullableString("source_name"),
+            airDate = episodeJson.optNullableString("source_air_date"),
+            duration = episodeJson.optNullableDouble("source_duration"),
+        )
+
+    // TODO: Validate
+    /** Return TMDB's titles of an episode that is linked to TMDB. */
+    private fun tmdbEpisodeTitles(episodeJson: JSONObject): EpisodeTitles =
+        EpisodeTitles(
+            titleName = episodeJson.optNullableString("tmdb_title_name"),
+            seasonNumber = episodeJson.optNullableDouble("tmdb_season_number"),
+            seasonName = episodeJson.optNullableString("tmdb_season_name"),
+            episodeNumber = episodeJson.optNullableDouble("tmdb_episode_number"),
+            episodeName = episodeJson.optNullableString("name"),
+            airDate = episodeJson.optNullableString("air_date"),
+            duration = episodeJson.optNullableDouble("duration"),
+        )
 
     // TODO: Validate
     private fun videoThumbnailUrl(episodeJson: JSONObject): String? {

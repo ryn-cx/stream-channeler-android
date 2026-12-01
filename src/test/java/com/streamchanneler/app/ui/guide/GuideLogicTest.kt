@@ -3,6 +3,7 @@ package com.streamchanneler.app.ui.guide
 
 import com.streamchanneler.app.data.ApiException
 import com.streamchanneler.app.data.GuideChannel
+import com.streamchanneler.app.data.EpisodeTitles
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.data.describeLoadError
 import com.streamchanneler.app.data.isSignInRejectedError
@@ -17,7 +18,21 @@ import org.junit.Test
 class GuideLogicTest {
     // TODO: Validate
     private fun netflixGuideVideoWithDuration(episodeId: String, duration: Double?) =
-        GuideVideo(episodeId, "Title", "", "https://netflix.com/watch/$episodeId", null, duration, null, null, "Netflix", false, titleId = "test", sourceKey = "test")
+        GuideVideo(
+            episodeId,
+            EpisodeTitles("Title", null, null, null, null, null, null),
+            null,
+            "https://netflix.com/watch/$episodeId",
+            null,
+            duration,
+            null,
+            null,
+            "Netflix",
+            false,
+            titleId = "test",
+            sourceKey = "test",
+            mediaType = null,
+        )
 
     // TODO: Validate
     @Test

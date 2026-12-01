@@ -2,6 +2,7 @@
 package com.streamchanneler.app.playback
 
 import com.streamchanneler.app.data.GuideChannel
+import com.streamchanneler.app.data.EpisodeTitles
 import com.streamchanneler.app.data.GuideVideo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -11,7 +12,21 @@ import org.junit.Test
 class VideoPlayerTest {
     // TODO: Validate
     private fun netflixGuideVideo(episodeId: String) =
-        GuideVideo(episodeId, "Title", "", "https://netflix.com/watch/$episodeId", null, 60.0, null, null, "Netflix", false, titleId = "test", sourceKey = "test")
+        GuideVideo(
+            episodeId,
+            EpisodeTitles("Title", null, null, null, null, null, null),
+            null,
+            "https://netflix.com/watch/$episodeId",
+            null,
+            60.0,
+            null,
+            null,
+            "Netflix",
+            false,
+            titleId = "test",
+            sourceKey = "test",
+            mediaType = null,
+        )
 
     // TODO: Validate
     private fun endedActivePlayback(playedEpisodeIds: List<String>, endedEpisodeId: String) = ActivePlayback(

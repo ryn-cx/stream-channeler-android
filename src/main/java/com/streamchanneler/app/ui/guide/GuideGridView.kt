@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.OverScroller
+import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.ui.common.ImageLoader
 import com.streamchanneler.app.ui.common.UiColors
@@ -135,10 +136,18 @@ class GuideGridView(
         }
     // TODO: Validate
     fun videoTextFittingLength(video: GuideVideo): Int =
-        renderer.videoTextFittingLength(video, isCondensed, showsSourceLogos)
+        renderer.videoTextFittingLength(video, isCondensed, showsSourceLogos, episodeTitleChoice)
 
     // TODO: Validate
     var showsSourceLogos = true
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    // TODO: Validate
+    var episodeTitleChoice = EpisodeTitleChoice.TMDB_WITH_SOURCE_DIFFERENCES
         set(value) {
             if (field == value) return
             field = value
@@ -621,6 +630,7 @@ class GuideGridView(
                 emptyMessage = emptyMessage,
                 isCondensed = isCondensed,
                 showsSourceLogos = showsSourceLogos,
+                episodeTitleChoice = episodeTitleChoice,
             ),
         )
     }

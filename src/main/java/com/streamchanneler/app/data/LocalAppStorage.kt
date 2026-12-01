@@ -58,6 +58,13 @@ class LocalAppStorage(context: Context) {
     var sizesGuideVideosByText by booleanPreference(SIZES_GUIDE_VIDEOS_BY_TEXT_KEY, defaultValue = false)
 
     // TODO: Validate
+    var episodeTitleChoice by enumPreference(
+        EPISODE_TITLE_CHOICE_KEY,
+        EpisodeTitleChoice.TMDB_WITH_SOURCE_DIFFERENCES,
+        EpisodeTitleChoice.entries,
+    )
+
+    // TODO: Validate
     var minimumVideoLength by intPreference(MINIMUM_VIDEO_LENGTH_KEY, DEFAULT_MINIMUM_VIDEO_LENGTH)
 
     // TODO: Validate
@@ -353,6 +360,9 @@ class LocalAppStorage(context: Context) {
 
         // TODO: Validate
         const val SIZES_GUIDE_VIDEOS_BY_TEXT_KEY = "sizesGuideVideosByText"
+
+        // TODO: Validate
+        const val EPISODE_TITLE_CHOICE_KEY = "episodeTitleChoice"
 
         // TODO: Validate
         const val GUIDE_DETAILS_HEIGHT_KEY = "guideDetailsHeightPercent"

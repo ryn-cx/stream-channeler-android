@@ -21,6 +21,7 @@ import com.streamchanneler.app.BuildConfig
 import com.streamchanneler.app.data.AfterVideoEnds
 import com.streamchanneler.app.data.DEFAULT_GUIDE_DETAILS_HEIGHT
 import com.streamchanneler.app.data.DEFAULT_ZOOM
+import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.playback.ForegroundReturner
 import com.streamchanneler.app.playback.PlaybackWatcherService
 import com.streamchanneler.app.playback.UpNextAnnouncer
@@ -105,6 +106,7 @@ class SettingsActivity : Activity() {
     private fun generalPanelColumn(): LinearLayout = settingsPanelColumn().also { generalPanelColumn ->
         addPlaybackRows(generalPanelColumn)
         addGuideRows(generalPanelColumn)
+        addEpisodeTitleRows(generalPanelColumn)
         addPermissionRows(generalPanelColumn)
         addUpdateRows(generalPanelColumn)
         addAccountAndDebuggingRows(generalPanelColumn)
@@ -222,6 +224,30 @@ class SettingsActivity : Activity() {
             ),
             afterSaving = { recreate() },
         )
+    }
+
+    // TODO: Validate
+    private fun addEpisodeTitleRows(generalPanelColumn: LinearLayout) {
+        val localAppStorage = app.localAppStorage
+        generalPanelColumn.addView(sectionHeading("Episode Titles"))
+        generalPanelColumn.addView(
+            settingsNote(
+                "Choose which titles episodes show. TMDB + Source Differences also shows the streaming site's " +
+                    "title when it is different, and Source + TMDB Differences does the reverse. Saved on this " +
+                    "device only.",
+            ),
+            rowSpacingLayoutParams(),
+        )
+        for (episodeTitleChoice in EpisodeTitleChoice.entries) {
+            settingRows.addRow(
+                generalPanelColumn,
+                settingLabel = { episodeTitleChoice.settingLabel },
+                settingRowEnd = {
+                    SettingRowEnd.Switch(onOrOffSettingSwitchState(localAppStorage.episodeTitleChoice == episodeTitleChoice))
+                },
+                onChosen = { localAppStorage.episodeTitleChoice = episodeTitleChoice },
+            )
+        }
     }
 
     // TODO: Validate

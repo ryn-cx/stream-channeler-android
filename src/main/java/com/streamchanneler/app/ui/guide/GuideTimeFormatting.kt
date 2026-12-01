@@ -2,6 +2,9 @@
 package com.streamchanneler.app.ui.guide
 
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
 
@@ -21,3 +24,9 @@ fun formatVideoDuration(duration: Double): String {
         String.format(Locale.US, "%d:%02d", minutes, seconds)
     }
 }
+
+// TODO: Validate
+/** Return an API air date, such as 2024-05-01T00:00:00, as a short date in this device's format. */
+fun formatAirDate(airDate: String): String =
+    // Only the date part is read, so the date is not moved a day by this device's time zone.
+    LocalDate.parse(airDate.take(10)).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))

@@ -27,6 +27,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.streamchanneler.app.data.ChannelEpisodesAction
 import com.streamchanneler.app.data.ChannelRefreshSettings
+import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.GuideChannel
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.data.GuideRepository
@@ -68,6 +69,7 @@ private data class GuideScheduleSettings(
     val sizesGuideVideosByText: Boolean,
     val showsCondensedGuide: Boolean,
     val showsGuideSourceLogos: Boolean,
+    val episodeTitleChoice: EpisodeTitleChoice,
 )
 
 // TODO: Validate
@@ -393,9 +395,11 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
             sizesGuideVideosByText = localAppStorage.sizesGuideVideosByText,
             showsCondensedGuide = localAppStorage.showsCondensedGuide,
             showsGuideSourceLogos = localAppStorage.showsGuideSourceLogos,
+            episodeTitleChoice = localAppStorage.episodeTitleChoice,
         )
         guideGridView.isCondensed = guideScheduleSettings.showsCondensedGuide
         guideGridView.showsSourceLogos = guideScheduleSettings.showsGuideSourceLogos
+        guideGridView.episodeTitleChoice = guideScheduleSettings.episodeTitleChoice
         val guideRows = buildList {
             if (currentChannel != null) add(buildChannelGuideRow(currentChannel, isCurrentChannelRow = true, guideScheduleSettings))
             for (channel in orderedChannels) add(buildChannelGuideRow(channel, isCurrentChannelRow = false, guideScheduleSettings))
@@ -642,7 +646,7 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
 
     // TODO: Validate
     override fun onVideoFocused(guideRow: GuideRow, scheduledVideo: ScheduledVideo, windowStart: Long) {
-        detailPanel.showVideo(scheduledVideo, windowStart)
+        detailPanel.showVideo(scheduledVideo, windowStart, app.localAppStorage.episodeTitleChoice)
     }
 
     // TODO: Validate
@@ -658,13 +662,17 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
     // TODO: Validate
     override fun onVideoMenuRequested(guideRow: GuideRow, scheduledVideo: ScheduledVideo) {
         val video = scheduledVideo.video
-        val showName = video.title ?: "this show"
+        val shownGuideButtonTitles = video.guideButtonTitles(app.localAppStorage.episodeTitleChoice)
+        val showName = shownGuideButtonTitles.titleName ?: "this show"
         val findShowMenuItems = listOf(
             ActionMenuItem("Find All Channels with $showName") { showChannelsWithShow(video.titleId, showName) },
         )
         val testBumperMenuItem = ActionMenuItem("Test Bumper") { previewUpNextBumper(guideRow.channel, video) }
         showActionMenu(
-            listOfNotNull(video.title ?: "Untitled episode", video.subtitle.takeIf { it.isNotEmpty() }).joinToString(" · "),
+            listOfNotNull(
+                shownGuideButtonTitles.titleName ?: "Untitled episode",
+                shownGuideButtonTitles.episodeLabel.takeIf { it.isNotEmpty() },
+            ).joinToString(" · "),
             watchStatusMenuItems(video, guideRow.channel.id) + findShowMenuItems + testBumperMenuItem,
         )
     }
@@ -785,7 +793,8 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
         val videoEndResult = app.videoPlayer.endPlayback(playbackOutcome) ?: return
         val endedPlayback = videoEndResult.endedPlayback
         if (videoEndResult !is VideoEndResult.StoppedEarly) markFinishedVideoCompletedIfEnabled(endedPlayback)
-        val endedVideoTitle = endedPlayback.playingVideo?.title ?: "the video"
+        val endedVideoTitle =
+            endedPlayback.playingVideo?.guideButtonTitles(app.localAppStorage.episodeTitleChoice)?.titleName ?: "the video"
         hasAppliedInitialFocus = true
         rebuildGuideRows()
         guideGridView.focusEpisode(endedPlayback.channelId, endedPlayback.playingEpisodeId)
@@ -820,7 +829,13 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
     // TODO: Validate
     private fun upNextAnnouncementIntent(channel: GuideChannel, announcedVideo: GuideVideo): Intent {
         val followingVideo = nextPlayableVideo(channel, announcedVideo.episodeId)
-        return UpNextActivity.upNextAnnouncementIntent(this, channel.name, announcedVideo, followingVideo)
+        return UpNextActivity.upNextAnnouncementIntent(
+            this,
+            channel.name,
+            announcedVideo,
+            followingVideo,
+            app.localAppStorage.episodeTitleChoice,
+        )
     }
 
     // TODO: Validate
@@ -831,7 +846,9 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
             launchVideo(upNextVideo.channel, upNextVideo.video)
         } else {
             app.videoPlayer.declineNextVideo()
-            showStatusMessage("Didn't play ${upNextVideo.video.title ?: "the next video"}.")
+            val declinedVideoTitle =
+                upNextVideo.video.guideButtonTitles(app.localAppStorage.episodeTitleChoice).titleName ?: "the next video"
+            showStatusMessage("Didn't play $declinedVideoTitle.")
         }
     }
 

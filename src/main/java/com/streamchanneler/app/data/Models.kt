@@ -5,11 +5,14 @@ import kotlin.math.floor
 import org.json.JSONArray
 import org.json.JSONObject
 
+// TODO: Validate
 /** Flattened episode information from the API. */
 data class GuideVideo(
     val episodeId: String,
-    val title: String?,
-    val subtitle: String,
+    /** The source website's titles, or the episode's own titles when it is not linked to TMDB. */
+    val sourceTitles: EpisodeTitles,
+    /** TMDB's titles, or null when the episode is not linked to TMDB. */
+    val tmdbTitles: EpisodeTitles?,
     val url: String,
     val episodeKey: String?,
     val duration: Double?,
@@ -22,11 +25,43 @@ data class GuideVideo(
     val titleId: String,
     val description: String? = null,
     val sourceKey: String,
+    val mediaType: String?,
 ) {
+    // TODO: Validate
+    val isMovie: Boolean
+        get() = mediaType == "Movie"
+
+    // TODO: Validate
+    val isYouTubeChannelVideo: Boolean
+        get() = pluginKey == "YouTube" && mediaType == "Channel"
+
+    // TODO: Validate
+    // The guide draws every visible button on each frame, so each website's button titles are built only once.
+    private val sourceGuideButtonTitles by lazy { guideButtonTitlesOf(sourceTitles, isMovie) }
+
+    // TODO: Validate
+    private val tmdbGuideButtonTitles by lazy {
+        tmdbTitles?.let { linkedTmdbTitles ->
+            guideButtonTitlesOf(linkedTmdbTitles.copy(titleName = linkedTmdbTitles.titleName ?: sourceTitles.titleName), isMovie)
+        }
+    }
+
+    // TODO: Validate
+    /**
+     * Return the show name and episode label a guide button shows, from the website the episode title choice puts
+     * first. An episode that is not linked to TMDB shows its own titles under every choice.
+     */
+    fun guideButtonTitles(episodeTitleChoice: EpisodeTitleChoice): GuideButtonTitles =
+        when (episodeTitleChoice.primaryWebsite) {
+            EpisodeTitleWebsite.SOURCE -> sourceGuideButtonTitles
+            EpisodeTitleWebsite.TMDB -> tmdbGuideButtonTitles ?: sourceGuideButtonTitles
+        }
+
+    // TODO: Validate
     fun toJson(): JSONObject = JSONObject()
         .put("episode_id", episodeId)
-        .put("title", title ?: JSONObject.NULL)
-        .put("subtitle", subtitle)
+        .put("source_titles", sourceTitles.toJson())
+        .put("tmdb_titles", tmdbTitles?.toJson() ?: JSONObject.NULL)
         .put("url", url)
         .put("episode_key", episodeKey ?: JSONObject.NULL)
         .put("duration", duration ?: JSONObject.NULL)
@@ -39,12 +74,15 @@ data class GuideVideo(
         .put("title_id", titleId)
         .put("description", description ?: JSONObject.NULL)
         .put("source_key", sourceKey)
+        .put("media_type", mediaType ?: JSONObject.NULL)
 
+    // TODO: Validate
     companion object {
+        // TODO: Validate
         fun fromJson(videoJson: JSONObject): GuideVideo = GuideVideo(
             episodeId = videoJson.getString("episode_id"),
-            title = videoJson.optNullableString("title"),
-            subtitle = videoJson.getString("subtitle"),
+            sourceTitles = EpisodeTitles.fromJson(videoJson.getJSONObject("source_titles")),
+            tmdbTitles = videoJson.optJSONObject("tmdb_titles")?.let(EpisodeTitles::fromJson),
             url = videoJson.getString("url"),
             episodeKey = videoJson.optNullableString("episode_key"),
             duration = videoJson.optNullableDouble("duration"),
@@ -57,6 +95,7 @@ data class GuideVideo(
             description = videoJson.optNullableString("description"),
             titleId = videoJson.getString("title_id"),
             sourceKey = videoJson.getString("source_key"),
+            mediaType = videoJson.optNullableString("media_type"),
         )
     }
 }
