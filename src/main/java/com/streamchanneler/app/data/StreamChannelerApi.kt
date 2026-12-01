@@ -221,9 +221,10 @@ class StreamChannelerApi(
         channelId: String,
         episodeSeed: Int?,
         videoOffset: Int = 0,
+        videoLimit: Int = GUIDE_VIDEO_LIMIT,
     ): GuideVideosPage {
         val query = listOfNotNull(
-            "limit" to GUIDE_VIDEO_LIMIT.toString(),
+            "limit" to videoLimit.toString(),
             "offset" to videoOffset.toString(),
             episodeSeed?.let { "randomSeed" to it.toString() },
             "userCurrentTime" to OffsetDateTime.now().format(USER_CURRENT_TIME_FORMATTER),

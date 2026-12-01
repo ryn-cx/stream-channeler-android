@@ -649,6 +649,7 @@ class GuideRepository(
                         channel.id,
                         orderSeedsToSend()?.channelEpisodeSeed(channel.id),
                         loadedVideoCount,
+                        LOAD_MORE_VIDEOS_PAGE_SIZE,
                     )
                 }
             } catch (loadMoreError: Exception) {
@@ -893,6 +894,9 @@ class GuideRepository(
         const val CHANNEL_FETCH_THREADS = 6
         // TODO: Validate
         const val CHANNEL_PAGE_SIZE = 20
+
+        // TODO: Validate
+        const val LOAD_MORE_VIDEOS_PAGE_SIZE = 100
 
         // TODO: Validate
         const val CHANNEL_PAGE_ATTEMPTS = 8
