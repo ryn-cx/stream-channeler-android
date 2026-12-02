@@ -10,6 +10,7 @@ import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 // TODO: Validate
@@ -22,13 +23,19 @@ class AccessibilityScreenshots(private val accessibilityService: AccessibilitySe
         if (!canTakeScreenshots) return null
         val screenshotTaken = CountDownLatch(1)
         val takenScreenPixels = AtomicReference<ScreenPixels?>(null)
+        val isWaitingForScreenshot = AtomicBoolean(true)
         accessibilityService.takeScreenshot(
             Display.DEFAULT_DISPLAY,
             accessibilityService.mainExecutor,
             object : AccessibilityService.TakeScreenshotCallback {
                 // TODO: Validate
                 override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                    if (!isWaitingForScreenshot.get()) {
+                        screenshot.hardwareBuffer.close()
+                        return
+                    }
                     takenScreenPixels.set(readablePixelsOfScreenshot(screenshot))
+                    if (!isWaitingForScreenshot.get()) takenScreenPixels.set(null)
                     screenshotTaken.countDown()
                 }
 
@@ -40,7 +47,8 @@ class AccessibilityScreenshots(private val accessibilityService: AccessibilitySe
             },
         )
         screenshotTaken.await(SCREENSHOT_TIMEOUT, TimeUnit.MILLISECONDS)
-        return takenScreenPixels.get()
+        isWaitingForScreenshot.set(false)
+        return takenScreenPixels.getAndSet(null)
     }
 
     // TODO: Validate
