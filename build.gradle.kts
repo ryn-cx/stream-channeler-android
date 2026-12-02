@@ -27,7 +27,7 @@ android {
         targetSdk = 37
         // The release workflow passes versionCode and versionName as Gradle properties; local builds use these defaults.
         versionCode = (providers.gradleProperty("versionCode").orNull ?: "1").toInt()
-        versionName = providers.gradleProperty("versionName").orNull ?: "0.2.2"
+        versionName = providers.gradleProperty("versionName").orNull ?: "0.2.4"
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
