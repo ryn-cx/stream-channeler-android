@@ -64,8 +64,8 @@ object AppUpdater {
         showAppUpdateState(AppUpdateState.Checking)
         updateExecutor.execute {
             val checkedAppUpdateState = try {
-                val releaseVersionName = fetchLatestReleaseVersionName()
-                if (isNewerVersion(releaseVersionName, BuildConfig.VERSION_NAME)) {
+                val releaseVersionName = fetchLatestDownloadableReleaseVersionName()
+                if (releaseVersionName != null && isNewerVersion(releaseVersionName, BuildConfig.VERSION_NAME)) {
                     AppUpdateState.UpdateAvailable(releaseVersionName)
                 } else {
                     AppUpdateState.UpToDate
@@ -97,12 +97,21 @@ object AppUpdater {
     }
 
     // TODO: Validate
-    private fun fetchLatestReleaseVersionName(): String {
+    /** Returns null while the latest release's APK is not uploaded yet. */
+    private fun fetchLatestDownloadableReleaseVersionName(): String? {
         val connection = openHttpConnection(LATEST_RELEASE_API_URL)
         try {
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             if (connection.responseCode !in 200..299) throw IOException("GitHub returned ${connection.responseCode}")
             val latestReleaseJson = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            // The deploy workflow publishes the release first and uploads the APK a few minutes later,
+            // so the release is listed before its APK can be downloaded.
+            val releaseAssetsJson = latestReleaseJson.getJSONArray("assets")
+            val releaseApkIsUploaded = (0 until releaseAssetsJson.length()).any { releaseAssetIndex ->
+                val releaseAssetJson = releaseAssetsJson.getJSONObject(releaseAssetIndex)
+                releaseAssetJson.getString("name") == RELEASE_APK_NAME && releaseAssetJson.getString("state") == "uploaded"
+            }
+            if (!releaseApkIsUploaded) return null
             // Release tags are the version name with a leading "v", as the deploy workflow expects.
             return latestReleaseJson.getString("tag_name").removePrefix("v")
         } finally {
