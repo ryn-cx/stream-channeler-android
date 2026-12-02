@@ -65,18 +65,6 @@ class LocalAppStorage(context: Context) {
     )
 
     // TODO: Validate
-    var showsPotentialDuplicateEpisodes by booleanPreference(SHOWS_POTENTIAL_DUPLICATE_EPISODES_KEY, defaultValue = false)
-
-    // TODO: Validate
-    /** The saved sub or dub choice. */
-    var subDubChoice by enumPreference(SUB_DUB_CHOICE_KEY, SubDubChoice.BOTH, SubDubChoice.entries)
-
-    // TODO: Validate
-    /** The sub or dub choice the guide applies. Somebody who is not signed in always sees both versions. */
-    val appliedSubDubChoice: SubDubChoice
-        get() = if (isSignedIn) subDubChoice else SubDubChoice.BOTH
-
-    // TODO: Validate
     var minimumVideoLength by intPreference(MINIMUM_VIDEO_LENGTH_KEY, DEFAULT_MINIMUM_VIDEO_LENGTH)
 
     // TODO: Validate
@@ -111,6 +99,14 @@ class LocalAppStorage(context: Context) {
     // TODO: Validate
     val accountRefreshSettings: AccountRefreshSettings?
         get() = accountUserJson?.let { AccountRefreshSettings.fromJson(JSONObject(it)) }
+
+    // TODO: Validate
+    val showsPotentialDuplicateEpisodes: Boolean
+        get() = jsonObjectPreference(ACCOUNT_USER_KEY).optBoolean("shows_potential_duplicate_episodes", false)
+
+    // TODO: Validate
+    val subDubChoice: SubDubChoice
+        get() = SubDubChoice.fromApiValue(jsonObjectPreference(ACCOUNT_USER_KEY).optNullableString("sub_dub_choice"))
 
     // TODO: Validate
     fun signOut() {
@@ -199,6 +195,18 @@ class LocalAppStorage(context: Context) {
             .putString(ACCOUNT_USER_KEY, signedInUser.userJson.toString())
             .putString(SIGNED_IN_DISPLAY_NAME_KEY, signedInUser.username)
             .apply()
+    }
+
+    // TODO: Validate
+    fun replaceAccountDuplicateEpisodeSettings(updatedUserJson: JSONObject) {
+        updateAccountUserJson { accountUserJson ->
+            accountUserJson.put(
+                "shows_potential_duplicate_episodes",
+                updatedUserJson.optBoolean("shows_potential_duplicate_episodes", false),
+            )
+            val updatedSubDubChoice = SubDubChoice.fromApiValue(updatedUserJson.optNullableString("sub_dub_choice"))
+            accountUserJson.put("sub_dub_choice", updatedSubDubChoice.apiValue)
+        }
     }
 
     // TODO: Validate
@@ -375,12 +383,6 @@ class LocalAppStorage(context: Context) {
 
         // TODO: Validate
         const val EPISODE_TITLE_CHOICE_KEY = "episodeTitleChoice"
-
-        // TODO: Validate
-        const val SHOWS_POTENTIAL_DUPLICATE_EPISODES_KEY = "showsPotentialDuplicateEpisodes"
-
-        // TODO: Validate
-        const val SUB_DUB_CHOICE_KEY = "subDubChoice"
 
         // TODO: Validate
         const val GUIDE_DETAILS_HEIGHT_KEY = "guideDetailsHeightPercent"

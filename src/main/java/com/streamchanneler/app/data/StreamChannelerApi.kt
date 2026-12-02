@@ -115,6 +115,23 @@ class StreamChannelerApi(
     }
 
     // TODO: Validate
+    /** Save the given duplicate episode settings to the account. A null setting is left as it is. */
+    fun updateDuplicateEpisodeSettings(showsPotentialDuplicateEpisodes: Boolean?, subDubChoice: SubDubChoice?): JSONObject {
+        val duplicateEpisodeSettingsJson = JSONObject()
+        showsPotentialDuplicateEpisodes?.let { duplicateEpisodeSettingsJson.put("shows_potential_duplicate_episodes", it) }
+        subDubChoice?.let { duplicateEpisodeSettingsJson.put("sub_dub_choice", it.apiValue) }
+        val updatedPreferencesJson = JSONObject(
+            sendApiRequest(
+                method = "PUT",
+                url = apiUrl("/users/me/preferences"),
+                authorization = AuthorizationMode.REQUIRED,
+                body = duplicateEpisodeSettingsJson.toString(),
+            ),
+        )
+        return updatedPreferencesJson.getJSONObject("user")
+    }
+
+    // TODO: Validate
     fun fetchSourcePreferences(fetchesSavedDefault: Boolean): List<SourcePreference> {
         val query = if (fetchesSavedDefault) listOf("saved_default" to "true") else emptyList()
         val sourcePreferencesJson = JSONArray(
@@ -297,7 +314,6 @@ class StreamChannelerApi(
             description = episodeJson.optNullableString("description"),
             sourceKey = sourceJson.getString("key"),
             mediaType = titleJson.optNullableString("media_type"),
-            linkedTmdbEpisodeId = if (isLinkedToTmdbEpisode) episodeJson.optNullableString("tmdb_record_episode_id") else null,
         )
     }
 

@@ -3,7 +3,6 @@ package com.streamchanneler.app.data
 
 import android.util.Log
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,10 +40,6 @@ class GuideRepository(
     private val guideCache = GuideCache(guideCacheFile, mainThreadScope, backgroundWriteDispatcher)
     // TODO: Validate
     private val channelsById = LinkedHashMap<String, GuideChannel>()
-
-    // TODO: Validate
-    // The guide and the playback service both read channels, so this cache can be read from either thread.
-    private val channelIdToShownChannel = ConcurrentHashMap<String, CachedShownChannel>()
     // TODO: Validate
     private val listeners = mutableSetOf<Listener>()
     // TODO: Validate
@@ -95,31 +90,10 @@ class GuideRepository(
 
     // TODO: Validate
     fun loadedChannels(channelList: PagedChannelList): List<GuideChannel> =
-        channelList.channelIds.mapNotNull { channelsById[it]?.let(::shownChannel) }
+        channelList.channelIds.mapNotNull { channelsById[it] }
 
     // TODO: Validate
-    fun findChannel(channelId: String): GuideChannel? = channelsById[channelId]?.let(::shownChannel)
-
-    // TODO: Validate
-    /**
-     * Return the channel without the videos the duplicate episode settings hide. The result is kept for each loaded
-     * channel and settings, so the guide gets the same channel and video list until either changes.
-     */
-    private fun shownChannel(loadedChannel: GuideChannel): GuideChannel {
-        val potentialDuplicateEpisodeSettings = PotentialDuplicateEpisodeSettings(
-            showsPotentialDuplicateEpisodes = localAppStorage.showsPotentialDuplicateEpisodes,
-            subDubChoice = localAppStorage.appliedSubDubChoice,
-        )
-        channelIdToShownChannel[loadedChannel.id]
-            ?.takeIf { it.loadedChannel === loadedChannel && it.settings == potentialDuplicateEpisodeSettings }
-            ?.let { return it.shownChannel }
-        val shownChannel = loadedChannel.copy(
-            videos = hidePotentialDuplicateEpisodes(loadedChannel.videos, potentialDuplicateEpisodeSettings),
-        )
-        channelIdToShownChannel[loadedChannel.id] =
-            CachedShownChannel(loadedChannel, potentialDuplicateEpisodeSettings, shownChannel)
-        return shownChannel
-    }
+    fun findChannel(channelId: String): GuideChannel? = channelsById[channelId]
 
     // TODO: Validate
     fun runningChannelAction(channelId: String): ChannelEpisodesAction? = channelIdToRunningAction[channelId]
@@ -906,11 +880,3 @@ class GuideRepository(
         const val SIGNED_OUT_BUNDLED_EPISODE_SEED = 0
     }
 }
-
-// TODO: Validate
-/** A channel as it was loaded, the duplicate episode settings applied to it, and the channel those settings leave. */
-private class CachedShownChannel(
-    val loadedChannel: GuideChannel,
-    val settings: PotentialDuplicateEpisodeSettings,
-    val shownChannel: GuideChannel,
-)

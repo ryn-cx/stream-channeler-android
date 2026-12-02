@@ -26,8 +26,6 @@ data class GuideVideo(
     val description: String? = null,
     val sourceKey: String,
     val mediaType: String?,
-    /** The TMDB episode the episode is linked to, or null when it is not linked to TMDB. */
-    val linkedTmdbEpisodeId: String? = null,
 ) {
     // TODO: Validate
     val isMovie: Boolean
@@ -77,7 +75,6 @@ data class GuideVideo(
         .put("description", description ?: JSONObject.NULL)
         .put("source_key", sourceKey)
         .put("media_type", mediaType ?: JSONObject.NULL)
-        .put("linked_tmdb_episode_id", linkedTmdbEpisodeId ?: JSONObject.NULL)
 
     // TODO: Validate
     companion object {
@@ -99,7 +96,6 @@ data class GuideVideo(
             titleId = videoJson.getString("title_id"),
             sourceKey = videoJson.getString("source_key"),
             mediaType = videoJson.optNullableString("media_type"),
-            linkedTmdbEpisodeId = videoJson.optNullableString("linked_tmdb_episode_id"),
         )
     }
 }
@@ -175,6 +171,22 @@ data class SignedInUser(
     val username: String,
     val userJson: JSONObject,
 )
+
+// TODO: Validate
+/** Which version the guide shows when a website lists an episode both subtitled and dubbed. */
+enum class SubDubChoice(val settingLabel: String, val apiValue: String) {
+    BOTH("Allow Dub/Sub: Both", "both"),
+    SUB("Allow Dub/Sub: Sub", "sub"),
+    DUB("Allow Dub/Sub: Dub", "dub"),
+    ;
+
+    // TODO: Validate
+    companion object {
+        // TODO: Validate
+        fun fromApiValue(subDubChoiceApiValue: String?): SubDubChoice =
+            entries.firstOrNull { it.apiValue == subDubChoiceApiValue } ?: BOTH
+    }
+}
 
 // TODO: Validate
 data class DeviceSignInCode(

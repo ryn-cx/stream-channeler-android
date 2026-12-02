@@ -57,6 +57,25 @@ class AccountSettingsRepository(
     }
 
     // TODO: Validate
+    fun updateDuplicateEpisodeSettings(
+        showsPotentialDuplicateEpisodes: Boolean?,
+        subDubChoice: SubDubChoice?,
+        onSaved: () -> Unit,
+        onFailure: (String) -> Unit,
+    ) {
+        runAccountSettingsWorkInBackground(
+            failureLogMessage = "Couldn't save the duplicate episode settings",
+            failureMessageForViewer = "Couldn't save the duplicate episode settings",
+            onSaved,
+            onFailure,
+        ) {
+            localAppStorage.replaceAccountDuplicateEpisodeSettings(
+                api.updateDuplicateEpisodeSettings(showsPotentialDuplicateEpisodes, subDubChoice),
+            )
+        }
+    }
+
+    // TODO: Validate
     fun updateChannelRefreshSettings(
         channelId: String,
         channelRefreshSettings: ChannelRefreshSettings,

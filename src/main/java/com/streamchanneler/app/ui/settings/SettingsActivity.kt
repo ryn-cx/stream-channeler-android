@@ -256,17 +256,36 @@ class SettingsActivity : Activity() {
     private fun addDuplicateEpisodeRows(generalPanelColumn: LinearLayout) {
         val localAppStorage = app.localAppStorage
         generalPanelColumn.addView(sectionHeading("Duplicate Episodes"))
+        if (!localAppStorage.isSignedIn) {
+            generalPanelColumn.addView(
+                settingsNote("Sign in to choose whether potentially duplicate episodes and both Dub/Sub versions are shown."),
+                rowSpacingLayoutParams(),
+            )
+            return
+        }
         generalPanelColumn.addView(
             settingsNote(
                 "When Show Potentially Duplicate Episodes is off, an episode is hidden when the episode just before " +
                     "it is on the same site, is linked to the same TMDB episode, and has the same name on that site. " +
                     "Subtitled and dubbed versions are not counted as duplicates. Allow Dub/Sub picks which version " +
                     "to show when a site lists an episode both subtitled and dubbed, and an episode with no other " +
-                    "version is always shown. Allow Dub/Sub only applies while signed in. Saved on this device only.",
+                    "version is always shown. Saved to your account.",
             ),
             rowSpacingLayoutParams(),
         )
-        addSwitchRow(generalPanelColumn, "Show Potentially Duplicate Episodes", localAppStorage::showsPotentialDuplicateEpisodes)
+        settingRows.addRow(
+            generalPanelColumn,
+            settingLabel = { "Show Potentially Duplicate Episodes" },
+            settingRowEnd = {
+                SettingRowEnd.Switch(onOrOffSettingSwitchState(localAppStorage.showsPotentialDuplicateEpisodes))
+            },
+            onChosen = {
+                saveDuplicateEpisodeSettings(
+                    showsPotentialDuplicateEpisodes = !localAppStorage.showsPotentialDuplicateEpisodes,
+                    subDubChoice = null,
+                )
+            },
+        )
         for (subDubChoice in SubDubChoice.entries) {
             settingRows.addRow(
                 generalPanelColumn,
@@ -274,9 +293,25 @@ class SettingsActivity : Activity() {
                 settingRowEnd = {
                     SettingRowEnd.Switch(onOrOffSettingSwitchState(localAppStorage.subDubChoice == subDubChoice))
                 },
-                onChosen = { localAppStorage.subDubChoice = subDubChoice },
+                onChosen = { saveDuplicateEpisodeSettings(showsPotentialDuplicateEpisodes = null, subDubChoice) },
             )
         }
+    }
+
+    // TODO: Validate
+    /** Save the changed duplicate episode setting to the account, then reload the guide so its episodes follow it. */
+    private fun saveDuplicateEpisodeSettings(showsPotentialDuplicateEpisodes: Boolean?, subDubChoice: SubDubChoice?) {
+        app.accountSettings.updateDuplicateEpisodeSettings(
+            showsPotentialDuplicateEpisodes,
+            subDubChoice,
+            onSaved = {
+                app.guideRepository.refresh()
+                if (!isDestroyed) renderSettings()
+            },
+            onFailure = { failureMessage ->
+                if (!isDestroyed) AlertDialog.Builder(this).setMessage(failureMessage).setPositiveButton("OK", null).show()
+            },
+        )
     }
 
     // TODO: Validate
