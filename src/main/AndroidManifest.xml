@@ -29,6 +29,7 @@
         <package android:name="jp.or.nhk.nhkworld.tv" />
         <package android:name="com.twentyfouri.androidtv.hidive" />
         <package android:name="com.roku.web.trc" />
+        <package android:name="com.plexapp.android" />
         <package android:name="moe.shizuku.privileged.api" />
 
         <intent>

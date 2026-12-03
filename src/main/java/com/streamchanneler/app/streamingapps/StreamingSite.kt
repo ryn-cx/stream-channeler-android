@@ -27,6 +27,7 @@ val ALL_STREAMING_SITES = listOf(
     pbsSite,
     nhkWorldSite,
     rokuChannelSite,
+    plexSite,
 )
 
 // TODO: Validate

@@ -93,6 +93,7 @@ installed. You only need to run the commands for the permissions that could not 
 | Paramount+ | ✅ | ✅ | ✔️ | ✅ | ✅ | ✅ | ✅ | ✔️ |
 | PBS | ✔️ | ✔️ | ✔️ | ✔️ | ✔️ | ✅ | ✔️ | ✔️ |
 | Peacock | ✔️ | ✅ | ✔️ | ✔️ | ✅ | ✅ | ✅ | ✅ |
+| Plex | ✔️ | ❌ | ✅ | ✔️ | ✅ | ✅ | ✔️ | ✔️ |
 | Pluto TV | ❌ | ✔️ | ✔️ | ✔️ | ✅ | ✅ | ✔️ | ✔️ |
 | The Roku Channel | ✔️ | ❌ | ✔️ | ✔️ | ❌ | ✅ | ✔️ | ✔️ |
 | Tubi | ✔️ | ✔️ | ✔️ | ✔️ | ❌ | ✅ | ✔️ | ✔️ |
