@@ -1,8 +1,6 @@
 // TODO: Validate
 package com.streamchanneler.app.playback
 
-import android.graphics.Color
-import android.graphics.Point
 import android.graphics.Rect
 import android.util.Log
 import android.view.KeyEvent
@@ -96,16 +94,7 @@ class ScreenshotSkipButtonClicker(
             lastClickAtByButtonText[clickedButtonText] = now
             Log.i(TAG, "Clicking $clickedButtonLabel in $packageName")
             val cancelButtonKeyCodes = cancelButtonShownAt(clickedButtonText, shownButtonTextBounds, screenPixels)?.keyCodesToPress
-            if (cancelButtonKeyCodes != null) {
-                RemoteButtons.press(cancelButtonKeyCodes, 0L)
-            } else if (isButtonFocused(screenPixels, shownButtonTextBounds)) {
-                RemoteButtons.press(listOf(KeyEvent.KEYCODE_DPAD_CENTER), 0L)
-            } else {
-                connectedService.screenTaps.tap(
-                    Point(shownButtonTextBounds.centerX(), shownButtonTextBounds.centerY()),
-                    screenPixels,
-                )
-            }
+            RemoteButtons.press(cancelButtonKeyCodes ?: listOf(KeyEvent.KEYCODE_DPAD_CENTER), 0L)
         }
     }
 
@@ -117,24 +106,11 @@ class ScreenshotSkipButtonClicker(
         }
 
     // TODO: Validate
-    private fun isButtonFocused(screenPixels: ScreenPixels, buttonTextBounds: Rect): Boolean {
-        val buttonBackgroundX = (buttonTextBounds.left - buttonTextBounds.height() / 2).coerceIn(0, screenPixels.width - 1)
-        val buttonBackgroundY = buttonTextBounds.centerY().coerceIn(0, screenPixels.height - 1)
-        val buttonBackgroundColor = screenPixels.pixels[buttonBackgroundY * screenPixels.width + buttonBackgroundX]
-        val buttonBackgroundBrightness =
-            maxOf(Color.red(buttonBackgroundColor), Color.green(buttonBackgroundColor), Color.blue(buttonBackgroundColor))
-        return buttonBackgroundBrightness >= FOCUSED_BUTTON_MINIMUM_BRIGHTNESS
-    }
-
-    // TODO: Validate
     private companion object {
         // TODO: Validate
         const val TAG = "ScreenshotSkipButtons"
 
         // TODO: Validate
         const val REPEAT_CLICK_DELAY = 5_000L
-
-        // TODO: Validate
-        const val FOCUSED_BUTTON_MINIMUM_BRIGHTNESS = 160
     }
 }
