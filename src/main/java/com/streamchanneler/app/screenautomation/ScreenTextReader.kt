@@ -1,7 +1,6 @@
 // TODO: Validate
 package com.streamchanneler.app.screenautomation
 
-import android.graphics.Bitmap
 import android.graphics.Point
 import android.graphics.Rect
 import android.util.Log
@@ -55,15 +54,9 @@ class ScreenTextReader {
 
     // TODO: Validate
     internal fun recognizedTextOfScreenshot(screenPixels: ScreenPixels): Text? {
-        val screenBitmap = Bitmap.createBitmap(
-            screenPixels.pixels,
-            screenPixels.width,
-            screenPixels.height,
-            Bitmap.Config.ARGB_8888,
-        )
         return try {
             Tasks.await(
-                textRecognizer.process(InputImage.fromBitmap(screenBitmap, 0)),
+                textRecognizer.process(InputImage.fromBitmap(screenPixels.screenBitmap, 0)),
                 RECOGNITION_TIMEOUT,
                 TimeUnit.MILLISECONDS,
             )

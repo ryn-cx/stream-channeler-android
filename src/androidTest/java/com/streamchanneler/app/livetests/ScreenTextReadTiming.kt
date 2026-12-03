@@ -59,21 +59,13 @@ class ScreenTextReadTiming {
 
     // TODO: Validate
     private fun halfSizeScreenPixels(fullSizeScreenPixels: ScreenPixels): ScreenPixels {
-        val fullSizeBitmap = Bitmap.createBitmap(
-            fullSizeScreenPixels.pixels,
-            fullSizeScreenPixels.width,
-            fullSizeScreenPixels.height,
-            Bitmap.Config.ARGB_8888,
-        )
         val halfSizeBitmap = Bitmap.createScaledBitmap(
-            fullSizeBitmap,
+            fullSizeScreenPixels.screenBitmap,
             fullSizeScreenPixels.width / 2,
             fullSizeScreenPixels.height / 2,
             true,
         )
-        val halfSizePixels = IntArray(halfSizeBitmap.width * halfSizeBitmap.height)
-        halfSizeBitmap.getPixels(halfSizePixels, 0, halfSizeBitmap.width, 0, 0, halfSizeBitmap.width, halfSizeBitmap.height)
-        return ScreenPixels(halfSizeBitmap.width, halfSizeBitmap.height, halfSizePixels)
+        return ScreenPixels(halfSizeBitmap)
     }
 
     // TODO: Validate

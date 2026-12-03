@@ -27,16 +27,66 @@ data class ScreenRegion(val left: Int, val top: Int, val right: Int, val bottom:
 
 
 // TODO: Validate
-class ScreenPixels(
-    val width: Int,
-    val height: Int,
-    val pixels: IntArray,
-) {
+/**
+ * A screenshot of the whole screen.
+ *
+ * The screenshot's bitmap is not recycled by hand. Android frees the bitmap's memory when the garbage collector
+ * collects this object, so nothing may keep a reference to a screenshot after it has been used.
+ */
+class ScreenPixels(val screenBitmap: Bitmap) {
     // TODO: Validate
+    val width: Int
+        get() = screenBitmap.width
+
+    // TODO: Validate
+    val height: Int
+        get() = screenBitmap.height
+
+    // TODO: Validate
+    fun screenshotXOfReferenceX(referenceX: Int): Int = (referenceX * width / REFERENCE_SCREEN_WIDTH).coerceIn(0, width - 1)
+
+    // TODO: Validate
+    fun screenshotYOfReferenceY(referenceY: Int): Int = (referenceY * height / REFERENCE_SCREEN_HEIGHT).coerceIn(0, height - 1)
+}
+
+// TODO: Validate
+/**
+ * The pixels of one region of a screenshot, copied out of the screenshot's bitmap in a single step.
+ *
+ * Reading many pixels from this copy is much faster than asking the bitmap for each pixel separately.
+ */
+class ScreenRegionPixels(private val screenPixels: ScreenPixels, referenceRegion: ScreenRegion) {
+    // TODO: Validate
+    private val regionScreenshotLeft = screenPixels.screenshotXOfReferenceX(referenceRegion.left)
+
+    // TODO: Validate
+    private val regionScreenshotTop = screenPixels.screenshotYOfReferenceY(referenceRegion.top)
+
+    // TODO: Validate
+    private val regionScreenshotWidth = screenPixels.screenshotXOfReferenceX(referenceRegion.right) - regionScreenshotLeft + 1
+
+    // TODO: Validate
+    private val regionScreenshotHeight = screenPixels.screenshotYOfReferenceY(referenceRegion.bottom) - regionScreenshotTop + 1
+
+    // TODO: Validate
+    private val regionArgbPixels = IntArray(regionScreenshotWidth * regionScreenshotHeight).also { regionArgbPixels ->
+        screenPixels.screenBitmap.getPixels(
+            regionArgbPixels,
+            0,
+            regionScreenshotWidth,
+            regionScreenshotLeft,
+            regionScreenshotTop,
+            regionScreenshotWidth,
+            regionScreenshotHeight,
+        )
+    }
+
+    // TODO: Validate
+    /** Returns the RGB color at a reference position, which must be inside the region. */
     fun rgbAt(referenceX: Int, referenceY: Int): Int {
-        val screenX = (referenceX * width / REFERENCE_SCREEN_WIDTH).coerceIn(0, width - 1)
-        val screenY = (referenceY * height / REFERENCE_SCREEN_HEIGHT).coerceIn(0, height - 1)
-        return pixels[screenY * width + screenX] and 0xFFFFFF
+        val regionX = screenPixels.screenshotXOfReferenceX(referenceX) - regionScreenshotLeft
+        val regionY = screenPixels.screenshotYOfReferenceY(referenceY) - regionScreenshotTop
+        return regionArgbPixels[regionY * regionScreenshotWidth + regionX] and 0xFFFFFF
     }
 }
 
@@ -77,8 +127,9 @@ data class ReferenceImageScreenSignature(
         val searchTop = (referenceRegion.top - SEARCH_MARGIN).coerceAtLeast(0)
         val searchRight = (referenceRegion.right + SEARCH_MARGIN).coerceAtMost(REFERENCE_SCREEN_WIDTH - 1)
         val searchBottom = (referenceRegion.bottom + SEARCH_MARGIN).coerceAtMost(REFERENCE_SCREEN_HEIGHT - 1)
+        val searchedRegionPixels = ScreenRegionPixels(screenPixels, ScreenRegion(searchLeft, searchTop, searchRight, searchBottom))
         return grayscaleMatFromRgbPixels(searchRight - searchLeft + 1, searchBottom - searchTop + 1) { searchedX, searchedY ->
-            screenPixels.rgbAt(searchLeft + searchedX, searchTop + searchedY)
+            searchedRegionPixels.rgbAt(searchLeft + searchedX, searchTop + searchedY)
         }
     }
 
