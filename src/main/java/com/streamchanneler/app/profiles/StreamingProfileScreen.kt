@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.streamchanneler.app.screenautomation.AccessibilityScreenshots
 import com.streamchanneler.app.screenautomation.ScreenSignature
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 import kotlin.math.abs
 
 
@@ -67,7 +68,7 @@ data class P2RemoteButtonProfileScreen(
 
 // TODO: Validate
 data class P3RemoteButtonPinEntry(
-    val pinScreenSignature: ScreenSignature? = null,
+    val pinScreenSignature: TextScreenSignature? = null,
     val pinKeypad: PinKeypad? = null,
     val typesPinWithNumberKeys: Boolean = false,
 ) : StreamingPinEntry {

@@ -48,6 +48,19 @@ class ScreenTextReader {
     }
 
     // TODO: Validate
+    /** Returns the first of [textScreenSignatures] whose text is read on the screen inside its region, or null. */
+    fun firstShownTextScreenSignature(
+        screenPixels: ScreenPixels,
+        textScreenSignatures: List<TextScreenSignature>,
+    ): TextScreenSignature? {
+        val shownTextBoundsByText = boundsOfShownButtonTexts(screenPixels, textScreenSignatures.map { it.shownText })
+        return textScreenSignatures.firstOrNull { textScreenSignature ->
+            val shownTextBounds = shownTextBoundsByText[textScreenSignature.shownText] ?: return@firstOrNull false
+            textScreenSignature.textRegion.containsCenterOf(shownTextBounds, screenPixels)
+        }
+    }
+
+    // TODO: Validate
     fun close() {
         textRecognizer.close()
     }
@@ -98,8 +111,10 @@ class ScreenTextReader {
     private class MatchingWordRun(val wordIndices: IntRange, val bounds: Rect)
 
     // TODO: Validate
+    // Punctuation is dropped because the apps' headings use both ' and ’ in "Who's watching", and the text reader
+    // returns either one or neither.
     private fun normalizedForComparison(text: String): String =
-        text.trim().lowercase().replace(WHITESPACE_RUN, " ")
+        text.lowercase().replace(PUNCTUATION, "").replace(WHITESPACE_RUN, " ").trim()
 
     // TODO: Validate
     private companion object {
@@ -111,5 +126,8 @@ class ScreenTextReader {
 
         // TODO: Validate
         val WHITESPACE_RUN = Regex("""\s+""")
+
+        // TODO: Validate
+        val PUNCTUATION = Regex("""[^\p{L}\p{N}\s]""")
     }
 }

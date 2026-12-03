@@ -5,7 +5,7 @@ import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.profiles.PinKeypad
 import com.streamchanneler.app.profiles.P3RemoteButtonPinEntry
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
-import com.streamchanneler.app.screenautomation.ReferenceImageScreenSignature
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
 import com.streamchanneler.app.screenautomation.ScreenshotButton
 import com.streamchanneler.app.screenautomation.ViewIdOnScreen
@@ -32,15 +32,15 @@ val hboMaxSite = StreamingSite(
             ),
             skipIntroButton = ScreenshotButton("Skip Intro"),
             profileScreen = P2RemoteButtonProfileScreen(
-                profileScreenSignature = ReferenceImageScreenSignature(
-                    referenceImageResourcePath = "/screen_signatures/hbo_max_profile_screen.png",
-                    referenceRegion = ScreenRegion(700, 150, 1219, 239),
+                profileScreenSignature = TextScreenSignature(
+                    shownText = "Who's Watching?",
+                    textRegion = ScreenRegion(700, 150, 1219, 239),
                 ),
             ),
             pinEntry = P3RemoteButtonPinEntry(
-                pinScreenSignature = ReferenceImageScreenSignature(
-                    referenceImageResourcePath = "/screen_signatures/hbo_max_pin_screen.png",
-                    referenceRegion = ScreenRegion(645, 150, 1274, 214),
+                pinScreenSignature = TextScreenSignature(
+                    shownText = "Enter Your Profile PIN",
+                    textRegion = ScreenRegion(645, 150, 1274, 214),
                 ),
                 pinKeypad = PinKeypad(listOf("123", "456", "789", " 0")),
             ),

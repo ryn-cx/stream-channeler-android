@@ -11,9 +11,10 @@ import com.streamchanneler.app.mediasessions.MediaSessions
 import com.streamchanneler.app.screenautomation.AccessibilityScreenshots
 import com.streamchanneler.app.screenautomation.MINIMUM_SCREENSHOT_INTERVAL
 import com.streamchanneler.app.screenautomation.RemoteButtons
-import com.streamchanneler.app.screenautomation.ScreenSignature
+import com.streamchanneler.app.screenautomation.SavedProfileNameScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenTaps
 import com.streamchanneler.app.screenautomation.ScreenTextReader
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 import java.util.concurrent.Executors
 
 // TODO: Validate
@@ -66,7 +67,12 @@ class RemoteButtonProfilePicker(
     ) {
         val streamingApp = armedSession.armedStreamingApp
         val savedProfile = localAppStorage.savedStreamingProfile(streamingApp)
-        val profileScreenSignature = profileScreen.profileScreenSignature
+        val profileScreenSignature = when (val profileScreenSignatureOfApp = profileScreen.profileScreenSignature) {
+            is TextScreenSignature -> profileScreenSignatureOfApp
+            is SavedProfileNameScreenSignature -> savedProfile.name.takeIf { it.isNotEmpty() }
+                ?.let(profileScreenSignatureOfApp::textScreenSignatureOfProfileName)
+            null -> null
+        }
         val pinScreenSignature = (streamingApp.pinEntry as? P3RemoteButtonPinEntry)?.pinScreenSignature
             ?.takeIf { savedProfile.entersPin }
         val isProfileScreenShowing = if (profileScreenSignature != null) {
@@ -106,8 +112,8 @@ class RemoteButtonProfilePicker(
     // TODO: Validate
     private fun waitForProfileScreenInScreenshots(
         armedSession: ProfilePickerSession,
-        profileScreenSignature: ScreenSignature,
-        pinScreenSignature: ScreenSignature?,
+        profileScreenSignature: TextScreenSignature,
+        pinScreenSignature: TextScreenSignature?,
         profilePin: String,
     ): Boolean {
         showStep(armedSession, "Waiting for the profile screen")
@@ -137,7 +143,7 @@ class RemoteButtonProfilePicker(
     // TODO: Validate
     private fun tapProfileName(
         armedSession: ProfilePickerSession,
-        profileScreenSignature: ScreenSignature,
+        profileScreenSignature: TextScreenSignature,
         wantedProfileName: String,
     ): Boolean {
         val streamingSiteName = armedSession.streamingSiteName
@@ -154,7 +160,10 @@ class RemoteButtonProfilePicker(
         if (!screenTaps.tap(profileNameCenter, profileScreenPixels)) return false
         Thread.sleep(PROFILE_TAP_CHECK_DELAY)
         val screenPixelsAfterTap = screenshots.takeScreenshotNow()
-        if (screenPixelsAfterTap != null && profileScreenSignature.isShownInScreenshot(screenPixelsAfterTap)) {
+        if (
+            screenPixelsAfterTap != null &&
+            screenTextReader.firstShownTextScreenSignature(screenPixelsAfterTap, listOf(profileScreenSignature)) != null
+        ) {
             Log.w(PROFILE_PICKER_TAG, "$streamingSiteName still shows its profile screen after the tap, so remote buttons are used instead")
             return false
         }
@@ -231,12 +240,12 @@ class RemoteButtonProfilePicker(
     // TODO: Validate
     private fun waitForFirstScreen(
         armedSession: ProfilePickerSession,
-        screenSignatures: List<ScreenSignature>,
-    ): ScreenSignature? {
+        textScreenSignatures: List<TextScreenSignature>,
+    ): TextScreenSignature? {
         while (armedSession.detectsScreensAndPlayback) {
             val screenPixels = screenshots.takeScreenshotNow()
             if (screenPixels != null) {
-                screenSignatures.firstOrNull { screenSignature -> screenSignature.isShownInScreenshot(screenPixels) }?.let { return it }
+                screenTextReader.firstShownTextScreenSignature(screenPixels, textScreenSignatures)?.let { return it }
             }
             Thread.sleep(MINIMUM_SCREENSHOT_INTERVAL)
         }

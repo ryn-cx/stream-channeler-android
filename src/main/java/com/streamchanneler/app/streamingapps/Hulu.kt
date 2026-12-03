@@ -4,7 +4,7 @@ import android.view.KeyEvent
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
 import com.streamchanneler.app.screenautomation.ScreenshotButton
-import com.streamchanneler.app.screenautomation.ReferenceImageScreenSignature
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
 
 val huluSite = StreamingSite(
@@ -41,9 +41,9 @@ val huluSite = StreamingSite(
                 ),
             ),
             profileScreen = P2RemoteButtonProfileScreen(
-                profileScreenSignature = ReferenceImageScreenSignature(
-                    referenceImageResourcePath = "/screen_signatures/hulu_profile_screen.png",
-                    referenceRegion = ScreenRegion(100, 72, 1799, 144),
+                profileScreenSignature = TextScreenSignature(
+                    shownText = "Who's watching?",
+                    textRegion = ScreenRegion(100, 72, 1799, 144),
                 ),
             ),
         ),

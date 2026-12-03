@@ -8,7 +8,7 @@ import com.streamchanneler.app.profiles.PinKeypad
 import com.streamchanneler.app.profiles.P3RemoteButtonPinEntry
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
 import com.streamchanneler.app.screenautomation.ScreenshotButton
-import com.streamchanneler.app.screenautomation.ReferenceImageScreenSignature
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
 import org.json.JSONObject
 
@@ -48,15 +48,15 @@ val peacockSite = StreamingSite(
                 ),
             ),
             profileScreen = P2RemoteButtonProfileScreen(
-                profileScreenSignature = ReferenceImageScreenSignature(
-                    referenceImageResourcePath = "/screen_signatures/peacock_profile_screen.png",
-                    referenceRegion = ScreenRegion(85, 60, 474, 124),
+                profileScreenSignature = TextScreenSignature(
+                    shownText = "Who's watching?",
+                    textRegion = ScreenRegion(85, 60, 474, 124),
                 ),
             ),
             pinEntry = P3RemoteButtonPinEntry(
-                pinScreenSignature = ReferenceImageScreenSignature(
-                    referenceImageResourcePath = "/screen_signatures/peacock_pin_screen.png",
-                    referenceRegion = ScreenRegion(515, 250, 1404, 339),
+                pinScreenSignature = TextScreenSignature(
+                    shownText = "Please enter profile PIN",
+                    textRegion = ScreenRegion(515, 250, 1404, 339),
                 ),
                 pinKeypad = PinKeypad(listOf("1234567890")),
                 typesPinWithNumberKeys = true,

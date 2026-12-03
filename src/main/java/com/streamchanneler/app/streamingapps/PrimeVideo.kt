@@ -6,7 +6,7 @@ import com.streamchanneler.app.playback.endrules.P2MediaIdChange
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
 import com.streamchanneler.app.screenautomation.ScreenshotButton
-import com.streamchanneler.app.screenautomation.ReferenceImageScreenSignature
+import com.streamchanneler.app.screenautomation.SavedProfileNameScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
 
 private val ASIN_PATTERN = Regex("[0-9A-Z]{10}")
@@ -48,9 +48,8 @@ val primeVideoSite = StreamingSite(
                 ),
             ),
             profileScreen = P2RemoteButtonProfileScreen(
-                profileScreenSignature = ReferenceImageScreenSignature(
-                    referenceImageResourcePath = "/screen_signatures/prime_video_profile_screen.png",
-                    referenceRegion = ScreenRegion(150, 40, 519, 879),
+                profileScreenSignature = SavedProfileNameScreenSignature(
+                    profileNameRegion = ScreenRegion(150, 40, 519, 879),
                 ),
             ),
         ),

@@ -2,7 +2,7 @@ package com.streamchanneler.app.streamingapps
 
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
-import com.streamchanneler.app.screenautomation.ReferenceImageScreenSignature
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
 
 val youTubeSite = StreamingSite(
@@ -19,9 +19,9 @@ val youTubeSite = StreamingSite(
                 )
             },
             profileScreen = P2RemoteButtonProfileScreen(
-                profileScreenSignature = ReferenceImageScreenSignature(
-                    referenceImageResourcePath = "/screen_signatures/youtube_profile_screen.png",
-                    referenceRegion = ScreenRegion(700, 120, 1219, 214),
+                profileScreenSignature = TextScreenSignature(
+                    shownText = "Watch as guest",
+                    textRegion = ScreenRegion(843, 912, 1077, 983),
                 ),
             ),
         ),

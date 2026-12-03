@@ -5,7 +5,7 @@ import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
 import com.streamchanneler.app.screenautomation.ContentDescriptionOnScreen
 import com.streamchanneler.app.screenautomation.PressedWithOkButton
-import com.streamchanneler.app.screenautomation.ReferenceImageScreenSignature
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
 import com.streamchanneler.app.screenautomation.ViewIdAndTextOnScreen
 import com.streamchanneler.app.screenautomation.ViewIdOnScreen
@@ -37,9 +37,9 @@ val paramountPlusSite = StreamingSite(
                 autoplayCancelKeyCodes = listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER),
             ),
             profileScreen = P2RemoteButtonProfileScreen(
-                profileScreenSignature = ReferenceImageScreenSignature(
-                    referenceImageResourcePath = "/screen_signatures/paramount_plus_profile_screen.png",
-                    referenceRegion = ScreenRegion(240, 112, 505, 167),
+                profileScreenSignature = TextScreenSignature(
+                    shownText = "Who's Watching?",
+                    textRegion = ScreenRegion(240, 112, 505, 167),
                 ),
             ),
         ),
