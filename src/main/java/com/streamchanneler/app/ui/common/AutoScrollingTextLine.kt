@@ -99,7 +99,7 @@ class AutoScrollingTextLine(context: Context, val textView: TextView) : FrameLay
     }
 
     // TODO: Validate
-    /** Show the start of the text again and, when it does not fit, start the scrolling cycle over. */
+    /** Show the start of the text again. When the text does not fit, start the scrolling cycle over. */
     fun restartScrolling() {
         stopScrolling()
         if (overflowWidth > 0 && isAttachedToWindow) postDelayed(startScrollPassRunnable, PAUSE_AT_START_MILLISECONDS)

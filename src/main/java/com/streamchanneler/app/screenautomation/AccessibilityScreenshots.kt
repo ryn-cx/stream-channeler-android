@@ -22,7 +22,7 @@ class AccessibilityScreenshots(private val accessibilityService: AccessibilitySe
 
     // TODO: Validate
     /**
-     * Takes a screenshot of the screen and waits for it, for up to [SCREENSHOT_TIMEOUT].
+     * Takes a screenshot of the screen and waits up to [SCREENSHOT_TIMEOUT] for it.
      *
      * Returns null when the screenshot fails or does not arrive in time. Only one screenshot is taken at a time. A
      * call that comes while another screenshot is being taken, or too soon after the last screenshot, waits first.

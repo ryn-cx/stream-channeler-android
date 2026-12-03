@@ -141,7 +141,7 @@ private fun primaryLineWithDifferingOtherLine(
 }
 
 // TODO: Validate
-/** Return whether a season name only restates its number, such as Season 2, ignoring case. */
+/** Return whether a season name only restates its number, such as Season 2. Case is ignored. */
 private fun seasonNameMatchesSeasonNumber(seasonNumberText: String, seasonName: String): Boolean =
     seasonName.trim().lowercase() == "season $seasonNumberText"
 
