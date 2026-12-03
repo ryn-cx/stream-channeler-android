@@ -53,7 +53,7 @@ internal class StreamingSiteSettingsPanels(
         for (streamingSite in streamingSites) {
             settingsTabs.addTab(streamingSite.pluginKey, siteFavicon(streamingSite), sitePanelColumn(streamingSite))
         }
-        loadSiteFavicons()
+        loadSiteFavicons(settingsTabs)
     }
 
     // TODO: Validate
@@ -255,7 +255,7 @@ internal class StreamingSiteSettingsPanels(
         }
 
     // TODO: Validate
-    private fun loadSiteFavicons() {
+    private fun loadSiteFavicons(settingsTabs: SettingsTabs) {
         val app = activity.streamChannelerApp
         thread {
             val pluginKeyToFaviconUrl = try {
@@ -269,6 +269,7 @@ internal class StreamingSiteSettingsPanels(
                         for (siteFaviconDrawable in siteFaviconDrawables) siteFaviconDrawable.faviconBitmap = faviconBitmap
                         // The row icons are image spans, which only redraw when their row's text is set again.
                         settingRows.writeRows()
+                        settingsTabs.refitTabIcons()
                     }
                 }
             }

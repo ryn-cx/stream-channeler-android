@@ -3,7 +3,6 @@ package com.streamchanneler.app.ui.guide
 
 import android.content.Context
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
@@ -32,12 +31,15 @@ import com.streamchanneler.app.data.formatNumberWithoutTrailingZero
 import com.streamchanneler.app.ui.common.AutoScrollingTextLine
 import com.streamchanneler.app.ui.common.CenteredIconSpan
 import com.streamchanneler.app.ui.common.ImageLoader
+import com.streamchanneler.app.ui.common.SourceFaviconDrawable
+import com.streamchanneler.app.ui.common.SourceFaviconImageView
 import com.streamchanneler.app.ui.common.TmdbLogoDrawable
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.dpFloat
 import com.streamchanneler.app.ui.common.fullWidthLayoutParams
 import com.streamchanneler.app.ui.common.roundedBackground
+import com.streamchanneler.app.ui.common.sourceFaviconWidth
 import com.streamchanneler.app.ui.common.unfocusableTextLabel
 
 // TODO: Validate
@@ -103,7 +105,7 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
     // TODO: Validate
     private val airingTimeAndDurationColumn = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     // TODO: Validate
-    private val sourceFaviconImage = ImageView(context)
+    private val sourceFaviconImage = SourceFaviconImageView(context)
     // TODO: Validate
     private val actionHintText = context.unfocusableTextLabel("", 14f, UiColors.TEXT_SECONDARY)
     // TODO: Validate
@@ -126,7 +128,7 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
             gravity = Gravity.TOP
             addView(
                 sourceFaviconImage,
-                LinearLayout.LayoutParams(context.dp(20), context.dp(20)).apply {
+                LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(20)).apply {
                     marginEnd = context.dp(8)
                     // Lines the favicon up with the first line of the 19sp show name.
                     topMargin = context.dp(4)
@@ -220,7 +222,7 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
     private fun differingOtherWebsiteIcon(): Drawable? = when (shownDifferingOtherWebsite) {
         EpisodeTitleWebsite.TMDB -> TmdbLogoDrawable()
         EpisodeTitleWebsite.SOURCE ->
-            imageLoader.cachedBitmap(shownSourceFaviconUrl)?.let { BitmapDrawable(titleLinesColumn.resources, it) }
+            imageLoader.cachedBitmap(shownSourceFaviconUrl)?.let(::SourceFaviconDrawable)
         null -> null
     }
 
@@ -239,7 +241,11 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
         differingOtherWebsiteIcon()?.let { otherWebsiteIcon ->
             otherWebsiteIcon.alpha = (255 * DIFFERING_OTHER_WEBSITE_ALPHA).toInt()
             val iconHeight = lineTextView.textSize.toInt()
-            val iconWidth = if (otherWebsiteIcon is TmdbLogoDrawable) iconHeight * 2 else iconHeight
+            val iconWidth = if (otherWebsiteIcon is TmdbLogoDrawable) {
+                iconHeight * 2
+            } else {
+                sourceFaviconWidth(otherWebsiteIcon.intrinsicWidth, otherWebsiteIcon.intrinsicHeight, iconHeight)
+            }
             lineText.append(
                 OBJECT_REPLACEMENT_CHARACTER,
                 CenteredIconSpan(otherWebsiteIcon, iconWidth, iconHeight, gapAfterIcon = lineTextView.context.dp(4)),

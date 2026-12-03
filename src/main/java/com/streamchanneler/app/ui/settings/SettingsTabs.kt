@@ -42,6 +42,16 @@ internal class SettingsTabs(private val context: Context) {
     }
 
     // TODO: Validate
+    /** Set every tab's icon on its tab button again, so the button makes room for an icon whose width changed. */
+    fun refitTabIcons() {
+        // A button measures its icons only when they are set, not when an icon changes its own bounds.
+        for (settingsTab in settingsTabs) {
+            val (startIcon, topIcon, endIcon, bottomIcon) = settingsTab.tabButton.compoundDrawablesRelative
+            settingsTab.tabButton.setCompoundDrawablesRelative(startIcon, topIcon, endIcon, bottomIcon)
+        }
+    }
+
+    // TODO: Validate
     fun tabsAndPanelsView(): View {
         linkTabFocus()
         val tabList = LinearLayout(context).apply {

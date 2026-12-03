@@ -21,6 +21,8 @@ import com.streamchanneler.app.ui.common.ImageLoader
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.dpFloat
+import com.streamchanneler.app.ui.common.drawSourceFavicon
+import com.streamchanneler.app.ui.common.sourceFaviconWidth
 import com.streamchanneler.app.ui.common.sp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -156,6 +158,8 @@ internal class GuideGridRenderer(
     private val reusableRect = RectF()
     // TODO: Validate
     private val reusableBitmapDestination = Rect()
+    // TODO: Validate
+    private val reusableFaviconBox = Rect()
     // TODO: Validate
     private val channelLogoUrlToNeedsLightBackground = mutableMapOf<String, Boolean>()
     // TODO: Validate
@@ -340,7 +344,12 @@ internal class GuideGridRenderer(
         if (!isCondensed) {
             widestTextWidth = max(widestTextWidth, videoSubtitlePaint.measureText(shownGuideButtonTitles.episodeLabel))
         }
-        val faviconWidth = if (showsSourceLogos && video.faviconUrl != null) faviconSize + faviconTextGap else 0f
+        // A favicon that has not loaded yet is counted as a square.
+        val faviconWidth = if (showsSourceLogos && video.faviconUrl != null) {
+            sourceFaviconWidth(imageLoader.cachedBitmap(video.faviconUrl), faviconSize) + faviconTextGap
+        } else {
+            0f
+        }
         val cellWidth = cellPadding * 2 + faviconWidth + widestTextWidth + 1
         return max(1, ceil(cellWidth / pixelsPerMinute).toInt())
     }
@@ -378,12 +387,13 @@ internal class GuideGridRenderer(
         canvas.clipRect(reusableRect)
         var textLeft = max(reusableRect.left, channelColumnWidth.toFloat()) + cellPadding
         val faviconBitmap = if (drawState.showsSourceLogos) cachedBitmapOrStartLoading(video.faviconUrl) else null
-        if (faviconBitmap != null && reusableRect.right - textLeft > faviconSize * 2) {
+        val shownFaviconWidth = sourceFaviconWidth(faviconBitmap, faviconSize)
+        if (faviconBitmap != null && reusableRect.right - textLeft > shownFaviconWidth + faviconSize) {
             val faviconTop = (reusableRect.centerY() - faviconSize / 2f).roundToInt()
-            reusableBitmapDestination.set(textLeft.roundToInt(), faviconTop, textLeft.roundToInt() + faviconSize, faviconTop + faviconSize)
+            reusableFaviconBox.set(textLeft.roundToInt(), faviconTop, textLeft.roundToInt() + shownFaviconWidth, faviconTop + faviconSize)
             bitmapPaint.alpha = cellAlpha
-            canvas.drawBitmap(faviconBitmap, null, reusableBitmapDestination, bitmapPaint)
-            textLeft += faviconSize + faviconTextGap
+            canvas.drawSourceFavicon(faviconBitmap, reusableFaviconBox, bitmapPaint, reusableBitmapDestination)
+            textLeft += shownFaviconWidth + faviconTextGap
         }
         val availableTextWidth = reusableRect.right - textLeft - cellPadding
         if (availableTextWidth > 0) {
