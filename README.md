@@ -13,7 +13,7 @@ app that hosts it. Channels are created and edited on [Stream Channeler's websit
 - Skips recaps, intros, credits and ads
 - Picks your profile and enters its PIN
 - Stops streaming apps from autoplaying their own next episode
-- Plays Internet Archive videos in its own player
+- Plays Internet Archive and Google Drive videos in its own player
 
 ## Install
 
@@ -86,6 +86,7 @@ installed. You only need to run the commands for the permissions that could not 
 | Amazon Prime Video | ❌ | ✅ | ✔️ | ✅ | ✅ | ✅ | ✅ | ✔️ |
 | Crunchyroll | ❌ | ✅ | ✅ | ✔️ | ✅ | ✅ | ✅ | ✅ |
 | Disney+ | ✅ | ✅ | ❌ | ✔️ | ✅ | ✅ | ✅ | ✅ |
+| Google Drive<sup>[2](#streaming-app-note-2)</sup> | ✔️ | ✔️ | ✔️ | ✔️ | ✔️ | ✅ | ✔️ | ✔️ |
 | HBO Max | ❌ | ✅ | ✔️ | ✔️ | ✔️ | ✅ | ✅ | ✅ |
 | HIDIVE | ✔️ | ✅ | ✅ | ✔️ | ✔️ | ✅ | ✅ | ✔️ |
 | Hulu | ✅ | ✅ | ✔️ | ✔️ | ✅ | ✅ | ✅ | ✔️ |
@@ -100,6 +101,7 @@ installed. You only need to run the commands for the permissions that could not 
 | YouTube | ✔️ | ✔️ | ✔️ | ✔️ | ✔️ | ✅ | ✅ | ✔️ |
 
 1. <a id="streaming-app-note-1"></a>Internet Archive videos play inside of the app because there is no official app.
+2. <a id="streaming-app-note-2"></a>Google Drive videos play inside of the app, the same way as Internet Archive videos.
 
 Profile names, profile numbers and PINs are saved to your account, so the other Stream Channeler apps use them too.
 

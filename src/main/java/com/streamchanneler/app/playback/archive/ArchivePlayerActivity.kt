@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.streamchanneler.app.playback.PlaybackMonitor
 import com.streamchanneler.app.playback.PlaybackOutcome
+import com.streamchanneler.app.playback.googledrive.GoogleDriveVideos
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.overlayMessageView
@@ -83,6 +84,11 @@ class ArchivePlayerActivity : ComponentActivity(), Player.Listener {
                 )
             },
         )
+        val readyToPlayVideoUrl = intent.getStringExtra(EXTRA_READY_TO_PLAY_VIDEO_URL)
+        if (readyToPlayVideoUrl != null) {
+            startPlayback(readyToPlayVideoUrl)
+            return
+        }
         val archiveIdentifier = intent.getStringExtra(EXTRA_IDENTIFIER)
         if (archiveIdentifier == null) {
             showPlaybackProblem("This video has no archive.org video.")
@@ -203,12 +209,20 @@ class ArchivePlayerActivity : ComponentActivity(), Player.Listener {
         private const val EXTRA_REQUESTED_FILE_NAME = "com.streamchanneler.app.ARCHIVE_REQUESTED_FILE_NAME"
         // TODO: Validate
         private const val EXTRA_VIDEO_TITLE = "com.streamchanneler.app.ARCHIVE_VIDEO_TITLE"
+        // TODO: Validate
+        private const val EXTRA_READY_TO_PLAY_VIDEO_URL = "com.streamchanneler.app.READY_TO_PLAY_VIDEO_URL"
 
         // TODO: Validate
         fun playArchiveVideoIntent(context: Context, archiveVideoLink: ArchiveVideoLink, videoTitle: String?): Intent =
             Intent(context, ArchivePlayerActivity::class.java)
                 .putExtra(EXTRA_IDENTIFIER, archiveVideoLink.identifier)
                 .putExtra(EXTRA_REQUESTED_FILE_NAME, archiveVideoLink.requestedFileName)
+                .putExtra(EXTRA_VIDEO_TITLE, videoTitle)
+
+        // TODO: Validate
+        fun playGoogleDriveVideoIntent(context: Context, googleDriveFileId: String, videoTitle: String?): Intent =
+            Intent(context, ArchivePlayerActivity::class.java)
+                .putExtra(EXTRA_READY_TO_PLAY_VIDEO_URL, GoogleDriveVideos.streamUrl(googleDriveFileId))
                 .putExtra(EXTRA_VIDEO_TITLE, videoTitle)
     }
 }

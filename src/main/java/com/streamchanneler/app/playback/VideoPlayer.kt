@@ -2,6 +2,7 @@
 package com.streamchanneler.app.playback
 
 import android.content.Context
+import android.content.Intent
 import com.streamchanneler.app.data.AfterVideoEnds
 import com.streamchanneler.app.data.GuideChannel
 import com.streamchanneler.app.data.GuideVideo
@@ -10,6 +11,7 @@ import com.streamchanneler.app.data.LocalAppStorage
 import com.streamchanneler.app.data.nextPlayableVideo
 import com.streamchanneler.app.playback.archive.ArchiveOrgVideos
 import com.streamchanneler.app.playback.archive.ArchivePlayerActivity
+import com.streamchanneler.app.playback.googledrive.GoogleDriveVideos
 import com.streamchanneler.app.profiles.ProfilePicker
 import com.streamchanneler.app.streamingapps.StreamingApp
 
@@ -51,14 +53,11 @@ class VideoPlayer(
 
     // TODO: Validate
     private fun launchAndFollowVideo(launchingContext: Context, channel: GuideChannel, video: GuideVideo): playVideoResult {
-        val archiveVideoLink = ArchiveOrgVideos.archiveVideoLinkOfGuideVideo(video)
-        if (archiveVideoLink != null) {
+        val ownPlayerIntent = ownPlayerIntentOfGuideVideo(launchingContext, video)
+        if (ownPlayerIntent != null) {
             val ownPackageName = applicationContext.packageName
             playbackMonitor.rememberPlaybackWithoutMonitoring(newMonitoredActivePlayback(channel, video, ownPackageName))
-            val shownVideoTitleName = video.guideButtonTitles(localAppStorage.episodeTitleChoice).titleName
-            launchingContext.startActivity(
-                ArchivePlayerActivity.playArchiveVideoIntent(launchingContext, archiveVideoLink, shownVideoTitleName),
-            )
+            launchingContext.startActivity(ownPlayerIntent)
             return playVideoResult.Launched(ownPackageName, launchedStreamingApp = null)
         }
         val streamingAppLaunchResult = StreamingAppLauncher.playVideo(launchingContext, video)
@@ -67,6 +66,17 @@ class VideoPlayer(
             followLaunchedVideo(streamingAppLaunchResult, launchedActivePlayback)
         }
         return streamingAppLaunchResult
+    }
+
+    // TODO: Validate
+    private fun ownPlayerIntentOfGuideVideo(launchingContext: Context, video: GuideVideo): Intent? {
+        val shownVideoTitleName = video.guideButtonTitles(localAppStorage.episodeTitleChoice).titleName
+        ArchiveOrgVideos.archiveVideoLinkOfGuideVideo(video)?.let { archiveVideoLink ->
+            return ArchivePlayerActivity.playArchiveVideoIntent(launchingContext, archiveVideoLink, shownVideoTitleName)
+        }
+        return GoogleDriveVideos.googleDriveFileIdOfGuideVideo(video)?.let { googleDriveFileId ->
+            ArchivePlayerActivity.playGoogleDriveVideoIntent(launchingContext, googleDriveFileId, shownVideoTitleName)
+        }
     }
 
     // TODO: Validate
