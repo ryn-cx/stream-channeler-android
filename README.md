@@ -97,6 +97,7 @@ installed. You only need to run the commands for the permissions that could not 
 | PBS | ✔️ | ✔️ | ✔️ | ✔️ | ✔️ | ✅ | ✔️ | ✔️ |
 | Peacock | ✔️ | ✅ | ✔️ | ✔️ | ✅ | ✅ | ✅ | ✅ |
 | Pluto TV | ❌ | ✔️ | ✔️ | ✔️ | ✅ | ✅ | ✔️ | ✔️ |
+| The Roku Channel | ✔️ | ❌ | ✔️ | ✔️ | ❌ | ✅ | ✔️ | ✔️ |
 | Tubi | ✔️ | ✔️ | ✔️ | ✔️ | ❌ | ✅ | ✔️ | ✔️ |
 | YouTube | ✔️ | ✔️ | ✔️ | ✔️ | ✔️ | ✅ | ✅ | ✔️ |
 

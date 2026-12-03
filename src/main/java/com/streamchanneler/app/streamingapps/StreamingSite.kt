@@ -26,6 +26,7 @@ val ALL_STREAMING_SITES = listOf(
     hidiveSite,
     pbsSite,
     nhkWorldSite,
+    rokuChannelSite,
 )
 
 // TODO: Validate

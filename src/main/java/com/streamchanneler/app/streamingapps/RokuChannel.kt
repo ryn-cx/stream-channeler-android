@@ -1,0 +1,20 @@
+// TODO: Validate
+package com.streamchanneler.app.streamingapps
+
+import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
+
+// TODO: Validate
+val rokuChannelSite = StreamingSite(
+    pluginKey = "The Roku Channel",
+    apps = listOf(
+        // TODO: Validate
+        StreamingApp(
+            packageName = "com.roku.web.trc",
+            playbackEndRules = {
+                listOf(
+                    P1MediaTitleChange(),
+                )
+            },
+        ),
+    ),
+)
