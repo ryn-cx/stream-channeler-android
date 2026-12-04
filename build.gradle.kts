@@ -83,6 +83,7 @@ dependencies {
     // Reads profile names off the screen for apps that don't give them to accessibility. The model is bundled in the
     // app, so it works without Google Play services.
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.androidsvg)
     testImplementation(libs.junit)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)

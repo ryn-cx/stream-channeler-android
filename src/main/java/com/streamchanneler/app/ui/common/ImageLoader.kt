@@ -3,12 +3,15 @@ package com.streamchanneler.app.ui.common
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
 import android.widget.ImageView
 import com.streamchanneler.app.data.openHttpConnection
+import com.caverock.androidsvg.SVG
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 // TODO: Validate
 class ImageLoader {
@@ -74,6 +77,7 @@ class ImageLoader {
         try {
             if (connection.responseCode !in 200..299) return null
             val imageBytes = connection.inputStream.use { it.readBytes() }
+            if (connection.contentType?.startsWith(SVG_CONTENT_TYPE) == true) return svgBitmap(imageBytes)
             val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, boundsOptions)
             var sampleSize = 1
@@ -86,7 +90,27 @@ class ImageLoader {
     }
 
     // TODO: Validate
+    /** Draw an SVG image into a bitmap [SVG_BITMAP_HEIGHT] tall, keeping the shape of its view box. */
+    private fun svgBitmap(svgBytes: ByteArray): Bitmap? {
+        val svgImage = SVG.getFromInputStream(svgBytes.inputStream())
+        val svgViewBox = svgImage.documentViewBox ?: return null
+        if (svgViewBox.width() <= 0f || svgViewBox.height() <= 0f) return null
+        val svgBitmapWidth = (SVG_BITMAP_HEIGHT * svgViewBox.width() / svgViewBox.height()).roundToInt()
+        // An SVG with only a view box, like TMDB's logo, has no size of its own, so it is given the bitmap's size.
+        svgImage.setDocumentWidth(svgBitmapWidth.toFloat())
+        svgImage.setDocumentHeight(SVG_BITMAP_HEIGHT.toFloat())
+        val svgBitmap = Bitmap.createBitmap(svgBitmapWidth, SVG_BITMAP_HEIGHT, Bitmap.Config.ARGB_8888)
+        svgImage.renderToCanvas(Canvas(svgBitmap))
+        return svgBitmap
+    }
+
+    // TODO: Validate
     private companion object {
+        // TODO: Validate
+        const val SVG_CONTENT_TYPE = "image/svg+xml"
+        // TODO: Validate
+        // SVG images are only used as favicons, which the guide draws far smaller than this.
+        const val SVG_BITMAP_HEIGHT = 128
         // TODO: Validate
         const val DOWNLOAD_THREADS = 4
         // TODO: Validate
