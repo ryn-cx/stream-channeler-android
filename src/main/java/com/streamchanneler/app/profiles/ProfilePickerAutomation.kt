@@ -138,6 +138,8 @@ class ProfilePickerAutomation(
             }
             is P1AccessibilityClickedProfileScreen ->
                 accessibilityClickedProfilePicker.onArmedAppWindowChanged(armedSession, profileScreen)
+            // An app without a profile screen only waits for playback, which the playback watcher reports.
+            null -> Unit
         }
     }
 

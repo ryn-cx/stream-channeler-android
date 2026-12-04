@@ -11,7 +11,7 @@ class ProfilePickerSession(
     reopenLaunchedLink: (() -> Unit)? = null,
 ) {
     // TODO: Validate
-    val profileScreen: StreamingProfileScreen = checkNotNull(armedStreamingApp.profileScreen)
+    val profileScreen: StreamingProfileScreen? = armedStreamingApp.profileScreen
 
     // TODO: Validate
     val streamingSiteName: String
@@ -44,7 +44,7 @@ class ProfilePickerSession(
 
     // TODO: Validate
     @Volatile
-    var currentStep = "Waiting for the profile screen"
+    var currentStep = if (profileScreen == null) "Waiting for playback" else "Waiting for the profile screen"
 
     // TODO: Validate
     @Volatile

@@ -41,7 +41,6 @@ class ProfilePicker {
     fun arm(launchedStreamingApp: StreamingApp?, reopenLaunchedLink: (() -> Unit)? = null) {
         val replacedSession = armedSession
         val newlyArmedSession = launchedStreamingApp
-            ?.takeIf { it.profileScreen != null }
             ?.let { streamingAppToArm -> ProfilePickerSession(streamingAppToArm, reopenLaunchedLink) }
         replacedSession?.markDisarmed()
         armedSession = newlyArmedSession
