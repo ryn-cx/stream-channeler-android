@@ -32,7 +32,7 @@ internal class SourcePrioritySettingsPanel(private val activity: Activity) {
     // TODO: Validate
     private val listedSourcePreferences: List<SourcePreference>
         get() = editedSourcePreferences.filter { sourcePreference ->
-            sourcePreference.episodeCount > 0 || sourcePreference.sourceKey == "Custom Media"
+            sourcePreference.hasEpisodes || sourcePreference.sourceKey == "Custom Media"
         }
 
     // TODO: Validate

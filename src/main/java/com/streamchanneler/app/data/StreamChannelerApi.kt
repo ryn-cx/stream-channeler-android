@@ -141,7 +141,7 @@ class StreamChannelerApi(
             SourcePreference(
                 sourceKey = sourcePreferenceJson.getString("source_key"),
                 enabled = sourcePreferenceJson.getBoolean("enabled"),
-                episodeCount = sourcePreferenceJson.getInt("episode_count"),
+                hasEpisodes = sourcePreferenceJson.getBoolean("has_episodes"),
             )
         }
     }

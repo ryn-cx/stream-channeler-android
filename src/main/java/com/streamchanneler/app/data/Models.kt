@@ -265,7 +265,7 @@ data class AutomaticRefreshResult(
 data class SourcePreference(
     val sourceKey: String,
     val enabled: Boolean,
-    val episodeCount: Int,
+    val hasEpisodes: Boolean,
 )
 
 // TODO: Validate
