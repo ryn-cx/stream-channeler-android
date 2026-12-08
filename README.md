@@ -82,7 +82,7 @@ installed. You only need to run the commands for the permissions that could not 
 
 | App | Recap Skipped | Intro Skipped | Credits Skipped | Ads Skipped | Next Episode Autoplay Cancelled | Video Completion Detection | Profile Selector | Pin Entry |
 | --- | ------------- | ------------- | --------------- | ----------- | ------------------------------- | -------------------------- | ---------------- | --------- |
-| Amazon Prime Video | ❌ | ✅ | ✔️ | ✅ | ✅ | ✅ | ✅ | ✔️ |
+| Amazon Prime Video | ❌ | ✅ | ✔️ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Crunchyroll | ❌ | ✅ | ✅ | ✔️ | ✅ | ✅ | ✅ | ✅ |
 | Disney+ | ✅ | ✅ | ❌ | ✔️ | ✅ | ✅ | ✅ | ✅ |
 | HBO Max | ❌ | ✅ | ✔️ | ✔️ | ✔️ | ✅ | ✅ | ✅ |

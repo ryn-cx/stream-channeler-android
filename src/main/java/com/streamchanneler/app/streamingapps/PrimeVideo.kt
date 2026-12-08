@@ -5,9 +5,12 @@ import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.endrules.P2MediaIdChange
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
+import com.streamchanneler.app.profiles.P3RemoteButtonPinEntry
+import com.streamchanneler.app.profiles.PinKeypad
 import com.streamchanneler.app.screenautomation.ScreenshotButton
 import com.streamchanneler.app.screenautomation.SavedProfileNameScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 
 private val ASIN_PATTERN = Regex("[0-9A-Z]{10}")
 
@@ -51,6 +54,14 @@ val primeVideoSite = StreamingSite(
                 profileScreenSignature = SavedProfileNameScreenSignature(
                     profileNameRegion = ScreenRegion(150, 40, 519, 879),
                 ),
+            ),
+            pinEntry = P3RemoteButtonPinEntry(
+                pinScreenSignature = TextScreenSignature(
+                    shownText = "Enter Profile PIN",
+                    textRegion = ScreenRegion(640, 280, 1279, 359),
+                ),
+                pinKeypad = PinKeypad(listOf("123456", "7890")),
+                typesPinWithNumberKeys = true,
             ),
         ),
     ),
