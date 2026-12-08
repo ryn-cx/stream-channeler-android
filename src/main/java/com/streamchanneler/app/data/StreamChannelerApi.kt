@@ -7,6 +7,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -292,12 +293,24 @@ class StreamChannelerApi(
         val sourceJson = sourceIdToSourceJson.getJSONObject(titleJson.getString("source_id"))
         val pluginJson = pluginIdToPluginJson.getJSONObject(sourceJson.getString("plugin_id"))
         val isLinkedToTmdbEpisode = episodeJson.optNullableString("tmdb_record_episode_id") != episodeJson.getString("id")
+        val pluginKey = pluginJson.getString("key")
+        val internetArchiveUploader = if (pluginKey == INTERNET_ARCHIVE_PLUGIN_KEY) {
+            uploaderFromInternetArchiveTitleUrl(titleJson.optNullableString("url"))
+        } else {
+            null
+        }
+        val sourceTitles = if (isLinkedToTmdbEpisode) {
+            linkedSourceEpisodeTitles(episodeJson, seasonJson, titleJson)
+        } else {
+            unlinkedEpisodeTitles(episodeJson, seasonJson, titleJson)
+        }
         return GuideVideo(
             episodeId = episodeJson.getString("id"),
-            sourceTitles = if (isLinkedToTmdbEpisode) {
-                linkedSourceEpisodeTitles(episodeJson, seasonJson, titleJson)
+            // An uploader title is named after its uploader, which says nothing about the episode.
+            sourceTitles = if (internetArchiveUploader == null) {
+                sourceTitles
             } else {
-                unlinkedEpisodeTitles(episodeJson, seasonJson, titleJson)
+                sourceTitles.copy(titleName = titleNameUnlessOnlyUploader(sourceTitles.titleName, internetArchiveUploader))
             },
             tmdbTitles = if (isLinkedToTmdbEpisode) tmdbEpisodeTitles(episodeJson) else null,
             url = episodeJson.getString("url"),
@@ -306,7 +319,7 @@ class StreamChannelerApi(
             duration = episodeJson.optNullableDouble("duration") ?: episodeJson.optNullableDouble("source_duration"),
             thumbnailUrl = absoluteAssetUrl(videoThumbnailUrl(episodeJson)),
             faviconUrl = absoluteAssetUrl(sourceJson.optNullableString("favicon_url")),
-            pluginKey = pluginJson.getString("key"),
+            pluginKey = pluginKey,
             watched = !episodeJson.isNull("watch_date"),
             watchCompleted = episodeJson.optBoolean("completed", false),
             watchId = episodeJson.optNullableString("episode_watch_id"),
@@ -314,8 +327,31 @@ class StreamChannelerApi(
             description = episodeJson.optNullableString("description"),
             sourceKey = sourceJson.getString("key"),
             mediaType = titleJson.optNullableString("media_type"),
+            isInternetArchiveUploaderVideo = internetArchiveUploader != null,
         )
     }
+
+    // TODO: Validate
+    /**
+     * Return the uploader an Internet Archive uploader title holds the uploads of, or null when the title is not an
+     * uploader's uploads. Only an uploader title's URL is a search for uploader:"<uploader>", which the backend's
+     * InternetArchiveBase.title_url builds.
+     */
+    private fun uploaderFromInternetArchiveTitleUrl(internetArchiveTitleUrl: String?): String? {
+        val encodedSearchQuery = internetArchiveTitleUrl
+            ?.let { runCatching { URI(it).rawQuery }.getOrNull() }
+            ?.split("&")
+            ?.firstOrNull { it.startsWith("query=") }
+            ?.removePrefix("query=")
+            ?: return null
+        val internetArchiveSearchQuery = URLDecoder.decode(encodedSearchQuery, Charsets.UTF_8.name())
+        return INTERNET_ARCHIVE_UPLOADER_QUERY_REGEX.matchEntire(internetArchiveSearchQuery)?.groupValues?.get(1)
+    }
+
+    // TODO: Validate
+    /** Return the title name, or null when the name is only the uploader. Case and surrounding spaces are ignored. */
+    private fun titleNameUnlessOnlyUploader(titleName: String?, uploader: String): String? =
+        titleName?.takeUnless { it.trim().equals(uploader.trim(), ignoreCase = true) }
 
     // TODO: Validate
     /** Return the titles of an episode that is not linked to TMDB, which keeps its own titles in its main fields. */
@@ -560,6 +596,8 @@ class StreamChannelerApi(
         private val SUCCESSFUL_STATUS_CODES = 200..299
         // TODO: Validate
         private val THUMBNAIL_IMAGE_KINDS_BY_PREFERENCE = listOf("still", "backdrop", "poster")
+        // TODO: Validate
+        private val INTERNET_ARCHIVE_UPLOADER_QUERY_REGEX = Regex("""uploader:"(.*)"""")
     }
 }
 

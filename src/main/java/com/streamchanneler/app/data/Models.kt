@@ -26,10 +26,17 @@ data class GuideVideo(
     val description: String? = null,
     val sourceKey: String,
     val mediaType: String?,
+    /** Whether the episode is one of an Internet Archive uploader's uploads, which show only the episode's name. */
+    val isInternetArchiveUploaderVideo: Boolean = false,
 ) {
     // TODO: Validate
     val isMovie: Boolean
         get() = mediaType == "Movie"
+
+    // TODO: Validate
+    /** Internet Archive titles show their season and episode whatever their media type, so only other movies show Movie. */
+    val showsMovieLabel: Boolean
+        get() = isMovie && pluginKey != INTERNET_ARCHIVE_PLUGIN_KEY
 
     // TODO: Validate
     val isYouTubeChannelVideo: Boolean
@@ -37,12 +44,12 @@ data class GuideVideo(
 
     // TODO: Validate
     // The guide draws every visible button on each frame, so each website's button titles are built only once.
-    private val sourceGuideButtonTitles by lazy { guideButtonTitlesOf(sourceTitles, isMovie) }
+    private val sourceGuideButtonTitles by lazy { guideButtonTitlesOf(sourceTitles, this) }
 
     // TODO: Validate
     private val tmdbGuideButtonTitles by lazy {
         tmdbTitles?.let { linkedTmdbTitles ->
-            guideButtonTitlesOf(linkedTmdbTitles.copy(titleName = linkedTmdbTitles.titleName ?: sourceTitles.titleName), isMovie)
+            guideButtonTitlesOf(linkedTmdbTitles.copy(titleName = linkedTmdbTitles.titleName ?: sourceTitles.titleName), this)
         }
     }
 
@@ -75,6 +82,7 @@ data class GuideVideo(
         .put("description", description ?: JSONObject.NULL)
         .put("source_key", sourceKey)
         .put("media_type", mediaType ?: JSONObject.NULL)
+        .put("is_internet_archive_uploader_video", isInternetArchiveUploaderVideo)
 
     // TODO: Validate
     companion object {
@@ -96,9 +104,13 @@ data class GuideVideo(
             titleId = videoJson.getString("title_id"),
             sourceKey = videoJson.getString("source_key"),
             mediaType = videoJson.optNullableString("media_type"),
+            // Videos saved before this field existed do not have it.
+            isInternetArchiveUploaderVideo = videoJson.optBoolean("is_internet_archive_uploader_video", false),
         )
     }
 }
+
+const val INTERNET_ARCHIVE_PLUGIN_KEY = "Internet Archive"
 
 /** Flattened channel information from the API. */
 data class GuideChannel(

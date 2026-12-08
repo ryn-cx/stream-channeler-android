@@ -88,8 +88,17 @@ data class EpisodeDetailTitleLines(
  * Return a guide button's show name and episode label from one website's titles. The label is the season and
  * episode numbering joined with the episode name, or Movie for a movie.
  */
-fun guideButtonTitlesOf(episodeTitles: EpisodeTitles, isMovie: Boolean): GuideButtonTitles {
-    if (isMovie) return GuideButtonTitles(episodeTitles.titleName, "Movie")
+fun guideButtonTitlesOf(episodeTitles: EpisodeTitles, video: GuideVideo): GuideButtonTitles {
+    if (video.isInternetArchiveUploaderVideo) {
+        val episodeName = episodeTitles.episodeName ?: "Untitled"
+        // Without a title name the episode's name moves up to the title row, so that row is not left empty.
+        return if (episodeTitles.titleName == null) {
+            GuideButtonTitles(episodeName, "")
+        } else {
+            GuideButtonTitles(episodeTitles.titleName, episodeName)
+        }
+    }
+    if (video.showsMovieLabel) return GuideButtonTitles(episodeTitles.titleName, "Movie")
     val seasonNumberText = formatNumberWithoutTrailingZero(episodeTitles.seasonNumber)
     val episodeNumberText = formatNumberWithoutTrailingZero(episodeTitles.episodeNumber)
     val seasonAndEpisodeNumbering = when {
@@ -195,13 +204,65 @@ private fun youTubeSeasonAndEpisodeLinesOf(
 }
 
 // TODO: Validate
+/** Return an episode line of only the episode's name, which is all an Internet Archive uploader's upload shows. */
+private fun episodeNameOnlyLineOf(episodeTitles: EpisodeTitles): EpisodeTitleLine =
+    EpisodeTitleLine(episodeTitles.episodeName ?: "Untitled", isBold = true)
+
+// TODO: Validate
+/** Return the text of an uploader's upload's name row: the title name, or the episode's name when it has none. */
+private fun uploaderNameRowTextOf(episodeTitles: EpisodeTitles): String =
+    episodeTitles.titleName ?: episodeTitles.episodeName ?: "Untitled"
+
+// TODO: Validate
+/**
+ * Return the detail panel's title lines for one of an Internet Archive uploader's uploads, which show only the
+ * episode's name. With a title name, the episode's name is the line under it. Without one, the episode's name moves
+ * up into the title row, so that row is not left empty.
+ */
+private fun internetArchiveUploaderDetailTitleLinesOf(
+    video: GuideVideo,
+    episodeTitleChoice: EpisodeTitleChoice,
+): EpisodeDetailTitleLines {
+    val isLinkedToTmdb = video.tmdbTitles != null
+    val primaryWebsite = if (isLinkedToTmdb) episodeTitleChoice.primaryWebsite else EpisodeTitleWebsite.SOURCE
+    val primaryTitles = websiteTitlesOf(video, primaryWebsite)!!
+    val otherTitles = if (isLinkedToTmdb) websiteTitlesOf(video, primaryWebsite.otherWebsite) else null
+    val showsDifferences = otherTitles != null && episodeTitleChoice.showsOtherWebsiteDifferences
+    val primaryNameRowText = uploaderNameRowTextOf(primaryTitles)
+    val otherNameRowText = otherTitles?.let(::uploaderNameRowTextOf)
+    val titleNameLine = primaryLineWithDifferingOtherLine(
+        EpisodeTitleLine(primaryNameRowText),
+        otherNameRowText?.let(::EpisodeTitleLine),
+        showsDifferences && anyPairedValueDiffers(listOf(primaryNameRowText to otherNameRowText)),
+    )
+    // The other website's episode line is only compared when that website also shows it under a title name.
+    val otherEpisodeLine = otherTitles?.takeIf { it.titleName != null }?.let(::episodeNameOnlyLineOf)
+    val episodeLines = if (primaryTitles.titleName == null) {
+        emptyList()
+    } else {
+        listOfNotNull(
+            primaryLineWithDifferingOtherLine(
+                episodeNameOnlyLineOf(primaryTitles),
+                otherEpisodeLine,
+                showsDifferences && anyPairedValueDiffers(listOf(primaryTitles.episodeName to otherTitles?.episodeName)),
+            ),
+        )
+    }
+    return EpisodeDetailTitleLines(
+        titleNameLine,
+        episodeLines,
+        differingOtherWebsite = if (showsDifferences) primaryWebsite.otherWebsite else null,
+    )
+}
+
+// TODO: Validate
 /** Return one website's season and episode lines, or Movie for a movie. */
 private fun seasonAndEpisodeLinesOf(
     video: GuideVideo,
     episodeTitles: EpisodeTitles,
     website: EpisodeTitleWebsite,
 ): List<EpisodeTitleLine> = when {
-    video.isMovie -> listOf(EpisodeTitleLine("Movie"))
+    video.showsMovieLabel -> listOf(EpisodeTitleLine("Movie"))
     video.isYouTubeChannelVideo -> youTubeSeasonAndEpisodeLinesOf(episodeTitles, website).toList().filterNotNull()
     else -> listOfNotNull(seasonLineOf(episodeTitles), episodeLineOf(episodeTitles))
 }
@@ -234,6 +295,7 @@ fun shownDurationOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): 
  * missing show name is replaced by the other website's.
  */
 fun detailTitleLinesOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): EpisodeDetailTitleLines {
+    if (video.isInternetArchiveUploaderVideo) return internetArchiveUploaderDetailTitleLinesOf(video, episodeTitleChoice)
     if (video.tmdbTitles == null) {
         return EpisodeDetailTitleLines(
             video.sourceTitles.titleName?.let(::EpisodeTitleLine),
@@ -269,7 +331,7 @@ fun detailTitleLinesOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice
     )
     val episodeDiffers = anyPairedValueDiffers(episodeNumberAndNamePairs)
     val seasonAndEpisodeLines = when {
-        video.isMovie -> listOf(EpisodeTitleLine("Movie"))
+        video.showsMovieLabel -> listOf(EpisodeTitleLine("Movie"))
         video.isYouTubeChannelVideo -> {
             val (primaryPlaylistLine, primaryVideoLine) = youTubeSeasonAndEpisodeLinesOf(primaryTitles, primaryWebsite)
             val (otherPlaylistLine, otherVideoLine) = youTubeSeasonAndEpisodeLinesOf(otherTitles, otherWebsite)
