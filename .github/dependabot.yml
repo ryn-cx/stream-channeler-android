@@ -1,0 +1,29 @@
+# TODO: Validate
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ⬆
+    labels: [dependencies, github_actions]
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ⬆
+    labels: [dependencies]
+    groups:
+      gradle-dependencies:
+        patterns:
+          - "*"
