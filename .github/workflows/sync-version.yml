@@ -7,15 +7,19 @@ on:
   release:
     types: [published]
 
+permissions: {}
+
 jobs:
   sync-version:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      contents: write
+      contents: write # Required to push the version commit to master.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: master
+          persist-credentials: true # zizmor: ignore[artipacked] The commit step pushes with these credentials.
 
       - name: Set the default version name
         env:
