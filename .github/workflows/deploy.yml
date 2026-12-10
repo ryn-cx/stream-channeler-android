@@ -7,27 +7,37 @@ on:
   release:
     types: [published]
 
+permissions: {}
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
-      contents: write
+      contents: write # Required to upload the APK to the release.
+      id-token: write # Required to sign the build provenance attestation.
+      attestations: write # Required to store the build provenance attestation.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools
 
+      # The release build does not read the Gradle cache, so a poisoned cache entry cannot end up in a published APK.
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
 
       - name: Restore the release keystore
         env:
@@ -48,7 +58,12 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease -PversionName="${RELEASE_TAG_NAME#v}" -PversionCode="${{ github.run_number }}"
+          ./gradlew testDebugUnitTest assembleRelease -PversionName="${RELEASE_TAG_NAME#v}" -PversionCode="$GITHUB_RUN_NUMBER"
+
+      - name: Attest the APK's build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: build/outputs/apk/release/*.apk
 
       - name: Upload the APK to the release
         env:
