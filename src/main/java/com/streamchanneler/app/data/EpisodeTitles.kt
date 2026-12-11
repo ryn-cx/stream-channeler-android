@@ -68,10 +68,14 @@ data class GuideButtonTitles(val titleName: String?, val episodeLabel: String)
 // TODO: Validate
 /** One line of an episode's titles in the guide's detail panel. */
 data class EpisodeTitleLine(
-    val text: String,
+    /** The line's text, or null when only the other website has the line and it is shown in parentheses alone. */
+    val text: String?,
+    /** Whether the line's text is bold. A label stays regular weight, like on the website's episode cards. */
     val isBold: Boolean = false,
+    /** A label written before the text, such as "Video:", or null when the line has none. */
+    val label: String? = null,
     /** The other website's version of the line, shown in parentheses after it, or null when the two do not differ. */
-    val differingOtherWebsiteText: String? = null,
+    val differingOtherWebsiteLine: EpisodeTitleLine? = null,
 )
 
 // TODO: Validate
@@ -144,8 +148,10 @@ private fun primaryLineWithDifferingOtherLine(
     otherLine: EpisodeTitleLine?,
     otherLineDiffers: Boolean,
 ): EpisodeTitleLine? = when {
-    primaryLine == null -> otherLine
-    otherLineDiffers && otherLine != null -> primaryLine.copy(differingOtherWebsiteText = otherLine.text)
+    // Like the website's episode cards, a line only the other website has is shown alone in parentheses when it
+    // differs, and is left out otherwise.
+    otherLineDiffers && otherLine != null ->
+        (primaryLine ?: EpisodeTitleLine(text = null)).copy(differingOtherWebsiteLine = otherLine)
     else -> primaryLine
 }
 
@@ -196,22 +202,22 @@ private fun youTubeSeasonAndEpisodeLinesOf(
     website: EpisodeTitleWebsite,
 ): Pair<EpisodeTitleLine?, EpisodeTitleLine?> {
     val (seasonLabel, episodeLabel) = when (website) {
-        EpisodeTitleWebsite.TMDB -> "Season" to "Episode"
-        EpisodeTitleWebsite.SOURCE -> "Playlist" to "Video"
+        EpisodeTitleWebsite.TMDB -> "Season:" to "Episode:"
+        EpisodeTitleWebsite.SOURCE -> "Playlist:" to "Video:"
     }
-    return episodeTitles.seasonName?.let { EpisodeTitleLine("$seasonLabel: $it") } to
-        episodeTitles.episodeName?.let { EpisodeTitleLine("$episodeLabel: $it", isBold = true) }
+    return episodeTitles.seasonName?.let { EpisodeTitleLine(it, label = seasonLabel) } to
+        episodeTitles.episodeName?.let { EpisodeTitleLine(it, isBold = true, label = episodeLabel) }
 }
 
 // TODO: Validate
 /** Return an episode line of only the episode's name, which is all an Internet Archive uploader's upload shows. */
-private fun episodeNameOnlyLineOf(episodeTitles: EpisodeTitles): EpisodeTitleLine =
-    EpisodeTitleLine(episodeTitles.episodeName ?: "Untitled", isBold = true)
+private fun episodeNameOnlyLineOf(episodeTitles: EpisodeTitles): EpisodeTitleLine? =
+    episodeTitles.episodeName?.let { EpisodeTitleLine(it, isBold = true) }
 
 // TODO: Validate
 /** Return the text of an uploader's upload's name row: the title name, or the episode's name when it has none. */
-private fun uploaderNameRowTextOf(episodeTitles: EpisodeTitles): String =
-    episodeTitles.titleName ?: episodeTitles.episodeName ?: "Untitled"
+private fun uploaderNameRowTextOf(episodeTitles: EpisodeTitles): String? =
+    episodeTitles.titleName ?: episodeTitles.episodeName
 
 // TODO: Validate
 /**
@@ -230,10 +236,12 @@ private fun internetArchiveUploaderDetailTitleLinesOf(
     val showsDifferences = otherTitles != null && episodeTitleChoice.showsOtherWebsiteDifferences
     val primaryNameRowText = uploaderNameRowTextOf(primaryTitles)
     val otherNameRowText = otherTitles?.let(::uploaderNameRowTextOf)
+    // A name row missing on one side is replaced by the other side's, so it is not a difference.
     val titleNameLine = primaryLineWithDifferingOtherLine(
-        EpisodeTitleLine(primaryNameRowText),
+        (primaryNameRowText ?: otherNameRowText)?.let(::EpisodeTitleLine),
         otherNameRowText?.let(::EpisodeTitleLine),
-        showsDifferences && anyPairedValueDiffers(listOf(primaryNameRowText to otherNameRowText)),
+        showsDifferences && primaryNameRowText != null && otherNameRowText != null &&
+            anyPairedValueDiffers(listOf(primaryNameRowText to otherNameRowText)),
     )
     // The other website's episode line is only compared when that website also shows it under a title name.
     val otherEpisodeLine = otherTitles?.takeIf { it.titleName != null }?.let(::episodeNameOnlyLineOf)
@@ -319,7 +327,7 @@ fun detailTitleLinesOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice
     val titleNameDiffers = primaryTitles.titleName != null && otherTitles.titleName != null &&
         anyPairedValueDiffers(listOf(primaryTitles.titleName to otherTitles.titleName))
     val titleNameLine = primaryLineWithDifferingOtherLine(
-        primaryTitles.titleName?.let(::EpisodeTitleLine),
+        (primaryTitles.titleName ?: otherTitles.titleName)?.let(::EpisodeTitleLine),
         otherTitles.titleName?.let(::EpisodeTitleLine),
         titleNameDiffers,
     )

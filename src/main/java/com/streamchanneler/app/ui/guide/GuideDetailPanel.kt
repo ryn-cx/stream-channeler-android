@@ -2,14 +2,11 @@
 package com.streamchanneler.app.ui.guide
 
 import android.content.Context
-import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.text.SpannableString
-import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -17,7 +14,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.EpisodeDetailTitleLines
@@ -29,7 +25,6 @@ import com.streamchanneler.app.data.shownAirDateOf
 import com.streamchanneler.app.data.shownDurationOf
 import com.streamchanneler.app.data.formatNumberWithoutTrailingZero
 import com.streamchanneler.app.ui.common.AutoScrollingTextLine
-import com.streamchanneler.app.ui.common.CenteredIconSpan
 import com.streamchanneler.app.ui.common.ImageLoader
 import com.streamchanneler.app.ui.common.SourceFaviconDrawable
 import com.streamchanneler.app.ui.common.SourceFaviconImageView
@@ -39,7 +34,6 @@ import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.dpFloat
 import com.streamchanneler.app.ui.common.fullWidthLayoutParams
 import com.streamchanneler.app.ui.common.roundedBackground
-import com.streamchanneler.app.ui.common.sourceFaviconWidth
 import com.streamchanneler.app.ui.common.unfocusableTextLabel
 
 // TODO: Validate
@@ -61,10 +55,11 @@ private sealed interface ShownGuideDetails {
 // TODO: Validate
 /** One line of the detail panel's show name or episode lines. */
 private data class DetailPanelTextLine(
-    val text: CharSequence,
+    val text: CharSequence?,
     val isBold: Boolean = false,
+    val label: String? = null,
     /** The other website's version of the line, shown in parentheses after its icon, or null when there is none. */
-    val differingOtherWebsiteText: String? = null,
+    val differingOtherWebsiteLine: EpisodeTitleLine? = null,
 )
 
 // TODO: Validate
@@ -176,7 +171,7 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
         val shownVideoDetails = shownGuideDetails
         val linesShowSourceFavicon = detailTitleLines.differingOtherWebsite == EpisodeTitleWebsite.SOURCE &&
             (listOfNotNull(detailTitleLines.titleNameLine) + detailTitleLines.seasonAndEpisodeLines)
-                .any { it.differingOtherWebsiteText != null }
+                .any { it.differingOtherWebsiteLine != null }
         if (linesShowSourceFavicon && imageLoader.cachedBitmap(video.faviconUrl) == null) {
             // The lines are shown without the favicon until it loads, and are then shown again with it.
             imageLoader.loadBitmap(video.faviconUrl) {
@@ -212,7 +207,12 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
 
     // TODO: Validate
     private fun detailPanelTextLineOf(episodeTitleLine: EpisodeTitleLine): DetailPanelTextLine =
-        DetailPanelTextLine(episodeTitleLine.text, episodeTitleLine.isBold, episodeTitleLine.differingOtherWebsiteText)
+        DetailPanelTextLine(
+            episodeTitleLine.text,
+            episodeTitleLine.isBold,
+            episodeTitleLine.label,
+            episodeTitleLine.differingOtherWebsiteLine,
+        )
 
     // TODO: Validate
     /**
@@ -231,36 +231,15 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
      * Return the line's text, followed by the other website's differing version in parentheses with that website's
      * icon in front of it, sized to the text's height.
      */
-    private fun detailPanelLineText(shownLine: DetailPanelTextLine, lineTextView: TextView, isBold: Boolean): CharSequence {
-        val lineText = SpannableStringBuilder(shownLine.text)
-        // The line's bold is a span on its main text, so the grayed out part in parentheses can stay regular weight.
-        if (isBold) lineText.setSpan(StyleSpan(Typeface.BOLD), 0, lineText.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        val differingOtherWebsiteText = shownLine.differingOtherWebsiteText ?: return lineText
-        val differingPartStart = lineText.length
-        lineText.append(" (")
-        differingOtherWebsiteIcon()?.let { otherWebsiteIcon ->
-            otherWebsiteIcon.alpha = (255 * DIFFERING_OTHER_WEBSITE_ALPHA).toInt()
-            val iconHeight = lineTextView.textSize.toInt()
-            val iconWidth = if (otherWebsiteIcon is TmdbLogoDrawable) {
-                iconHeight * 2
-            } else {
-                sourceFaviconWidth(otherWebsiteIcon.intrinsicWidth, otherWebsiteIcon.intrinsicHeight, iconHeight)
-            }
-            lineText.append(
-                OBJECT_REPLACEMENT_CHARACTER,
-                CenteredIconSpan(otherWebsiteIcon, iconWidth, iconHeight, gapAfterIcon = lineTextView.context.dp(4)),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-            )
-        }
-        lineText.append(differingOtherWebsiteText).append(")")
-        lineText.setSpan(
-            ForegroundColorSpan(ColorUtils.setAlphaComponent(UiColors.TEXT_MUTED, (255 * DIFFERING_OTHER_WEBSITE_ALPHA).toInt())),
-            differingPartStart,
-            lineText.length,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+    private fun detailPanelLineText(shownLine: DetailPanelTextLine, lineTextView: TextView, isBold: Boolean): CharSequence =
+        titleLineText(
+            shownLine.label,
+            shownLine.text,
+            isBold,
+            shownLine.differingOtherWebsiteLine,
+            differingOtherWebsiteIcon(),
+            lineTextView,
         )
-        return lineText
-    }
 
     // TODO: Validate
     private fun showTitleLines(titleLines: List<DetailPanelTextLine>) {
@@ -353,16 +332,5 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
         thumbnailImage.isVisible = false
         actionHintText.isVisible = true
         actionHintText.text = guideRow.channelStatusText ?: "Press Select to load more of this channel's episodes"
-    }
-
-    // TODO: Validate
-    private companion object {
-        // TODO: Validate
-        // The character a span replaces with an icon.
-        const val OBJECT_REPLACEMENT_CHARACTER = "\uFFFC"
-
-        // TODO: Validate
-        /** How opaque the other website's part in parentheses is, so it reads as grayed out next to the main text. */
-        const val DIFFERING_OTHER_WEBSITE_ALPHA = 0.7f
     }
 }

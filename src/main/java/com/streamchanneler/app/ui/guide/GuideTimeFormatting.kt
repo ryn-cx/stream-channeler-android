@@ -3,7 +3,9 @@ package com.streamchanneler.app.ui.guide
 
 import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
@@ -27,6 +29,12 @@ fun formatVideoDuration(duration: Double): String {
 
 // TODO: Validate
 /** Return an API air date, such as 2024-05-01T00:00:00, as a short date in this device's format. */
-fun formatAirDate(airDate: String): String =
+fun formatAirDate(airDate: String): String {
+    // The website writes dates with JavaScript's toLocaleDateString, which is this format with the whole year, such as
+    // 5/1/2024 instead of 5/1/24.
+    val shortDatePatternWithWholeYear = DateTimeFormatterBuilder
+        .getLocalizedDateTimePattern(FormatStyle.SHORT, null, IsoChronology.INSTANCE, Locale.getDefault())
+        .replace(Regex("y+"), "y")
     // Only the date part is read, so the date is not moved a day by this device's time zone.
-    LocalDate.parse(airDate.take(10)).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))
+    return LocalDate.parse(airDate.take(10)).format(DateTimeFormatter.ofPattern(shortDatePatternWithWholeYear))
+}

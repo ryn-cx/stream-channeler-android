@@ -40,7 +40,7 @@ data class GuideVideo(
 
     // TODO: Validate
     val isYouTubeChannelVideo: Boolean
-        get() = pluginKey == "YouTube" && mediaType == "Channel"
+        get() = pluginKey == "YouTube" && mediaType == "YouTube Channel"
 
     // TODO: Validate
     // The guide draws every visible button on each frame, so each website's button titles are built only once.
