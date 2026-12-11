@@ -95,7 +95,11 @@ private enum class GuideShortcut {
 }
 
 // TODO: Validate
-class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridView.Listener {
+class GuideActivity :
+    ComponentActivity(),
+    GuideRepository.Listener,
+    GuideGridView.Listener,
+    ChannelBrowseView.Listener {
     // TODO: Validate
     private val app get() = streamChannelerApp
     // TODO: Validate
@@ -111,6 +115,8 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
     private lateinit var guideGridView: GuideGridView
     // TODO: Validate
     private lateinit var detailPanel: GuideDetailPanel
+    // TODO: Validate
+    private lateinit var channelBrowseView: ChannelBrowseView
     // TODO: Validate
     private lateinit var permissionWarnings: GuidePermissionWarnings
     // TODO: Validate
@@ -263,8 +269,13 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
             addView(permissionWarningText, fullWidthLayoutParams())
             addView(guideLoadProblemText, fullWidthLayoutParams(8))
         }
+        channelBrowseView = ChannelBrowseView(this, app.imageLoader, listener = this).apply {
+            visibility = View.GONE
+            elevation = dpFloat(8f)
+        }
         return FrameLayout(this).apply {
             addView(buildGuideLayout(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(channelBrowseView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(statusMessageText, overlayLayoutParams(Gravity.BOTTOM or Gravity.END))
             addView(warningColumn, overlayLayoutParams(Gravity.BOTTOM or Gravity.START))
         }
@@ -418,6 +429,15 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
         renderToolbar(guideScope)
         renderGuideLoadProblems(hasGuideRows = guideRows.isNotEmpty())
         showSignInExpiredDialogOnce()
+
+        channelBrowseView.shownChannel?.let { browsedChannel ->
+            val latestBrowsedChannel = guideRepository.findChannel(browsedChannel.id)
+            when {
+                latestBrowsedChannel == null -> closeChannelBrowse()
+                latestBrowsedChannel != browsedChannel ->
+                    channelBrowseView.showChannel(latestBrowsedChannel, guideScheduleSettings.episodeTitleChoice)
+            }
+        }
 
         if (!hasAppliedInitialFocus && guideRows.isNotEmpty()) {
             hasAppliedInitialFocus = true
@@ -661,17 +681,21 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
 
     // TODO: Validate
     override fun onVideoMenuRequested(guideRow: GuideRow, scheduledVideo: ScheduledVideo) {
-        val video = scheduledVideo.video
+        showVideoMenu(guideRow.channel, scheduledVideo.video)
+    }
+
+    // TODO: Validate
+    private fun showVideoMenu(channel: GuideChannel, video: GuideVideo) {
         val shownGuideButtonTitles = video.guideButtonTitles(app.localAppStorage.episodeTitleChoice)
         val showName = shownGuideButtonTitles.titleName ?: "this show"
         val findShowMenuItems = listOf(
             ActionMenuItem("Find All Channels with $showName") { showChannelsWithShow(video.titleId, showName) },
         )
         val nextEpisodeMenuItems =
-            if (app.guideRepository.mayFindNextVideoOfSameShow(guideRow.channel.id, video.episodeId)) {
+            if (app.guideRepository.mayFindNextVideoOfSameShow(channel.id, video.episodeId)) {
                 listOf(
                     ActionMenuItem("Queue Next Episode") {
-                        app.guideRepository.moveNextVideoOfSameShowUp(guideRow.channel.id, video.episodeId) {
+                        app.guideRepository.moveNextVideoOfSameShowUp(channel.id, video.episodeId) {
                             showStatusMessage("Couldn't find the next episode of $showName")
                         }
                     },
@@ -679,13 +703,13 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
             } else {
                 emptyList()
             }
-        val testBumperMenuItem = ActionMenuItem("Test Bumper") { previewUpNextBumper(guideRow.channel, video) }
+        val testBumperMenuItem = ActionMenuItem("Test Bumper") { previewUpNextBumper(channel, video) }
         showActionMenu(
             listOfNotNull(
                 shownGuideButtonTitles.titleName ?: "Untitled episode",
                 shownGuideButtonTitles.episodeLabel.takeIf { it.isNotEmpty() },
             ).joinToString(" · "),
-            watchStatusMenuItems(video, guideRow.channel.id) + nextEpisodeMenuItems + findShowMenuItems +
+            watchStatusMenuItems(video, channel.id) + nextEpisodeMenuItems + findShowMenuItems +
                 testBumperMenuItem,
         )
     }
@@ -720,6 +744,7 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
 
     // TODO: Validate
     private fun showChannelsWithShow(titleId: String, showName: String) {
+        if (channelBrowseView.isVisible) closeChannelBrowse()
         if (searchInput.text.isNotEmpty()) searchInput.setText("")
         app.guideRepository.filterChannelsByShow(titleId, showName)
         guideGridView.requestFocus()
@@ -737,11 +762,19 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
         val guideRepository = app.guideRepository
         val channelId = guideRow.channel.id
         val channelIds = listOf(channelId)
+        val browseChannelMenuItem = ActionMenuItem("Browse Channel") { openChannelBrowse(guideRow.channel) }
         if (!app.localAppStorage.isSignedIn) {
-            guideRepository.resortChannels(channelIds)
+            showActionMenu(
+                guideRow.channel.displayName,
+                listOf(
+                    browseChannelMenuItem,
+                    ActionMenuItem("Shuffle Episodes") { guideRepository.resortChannels(channelIds) },
+                ),
+            )
             return
         }
         val channelMenuItems = listOf(
+            browseChannelMenuItem,
             ActionMenuItem("Shuffle Episodes") { guideRepository.resortChannels(channelIds) },
             ActionMenuItem("Refresh Episodes") { guideRepository.checkChannelsForNewEpisodes(channelIds) },
             ActionMenuItem(if (guideRow.isFavorite) "Remove from Favorites" else "Add to Favorites") {
@@ -869,6 +902,10 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
     private val leaveGridOnBackCallback = object : OnBackPressedCallback(true) {
         // TODO: Validate
         override fun handleOnBackPressed() {
+            if (channelBrowseView.isVisible) {
+                closeChannelBrowse()
+                return
+            }
             if (guideGridView.hasFocus() || searchInput.hasFocus()) {
                 refreshButton.requestFocus()
                 return
@@ -889,8 +926,41 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
         val guideShortcut = REMOTE_KEY_CODE_TO_SHORTCUT[event.keyCode]
             ?: KEYBOARD_KEY_CODE_TO_SHORTCUT[event.keyCode]?.takeUnless { searchInput.hasFocus() }
             ?: return super.dispatchKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) runGuideShortcut(guideShortcut)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            // While a channel is browsed, only the menu shortcut is used, to open the focused episode's menu.
+            if (!channelBrowseView.isVisible) {
+                runGuideShortcut(guideShortcut)
+            } else if (guideShortcut == GuideShortcut.OPEN_MENU) {
+                channelBrowseView.openFocusedVideoMenu()
+            }
+        }
         return true
+    }
+
+    // TODO: Validate
+    private fun openChannelBrowse(channel: GuideChannel) {
+        channelBrowseView.show(channel, app.localAppStorage.episodeTitleChoice)
+    }
+
+    // TODO: Validate
+    private fun closeChannelBrowse() {
+        channelBrowseView.hide()
+        guideGridView.requestFocus()
+    }
+
+    // TODO: Validate
+    override fun onBrowsedVideoChosen(channel: GuideChannel, video: GuideVideo) {
+        launchVideo(channel, video)
+    }
+
+    // TODO: Validate
+    override fun onBrowsedVideoMenuRequested(channel: GuideChannel, video: GuideVideo) {
+        showVideoMenu(channel, video)
+    }
+
+    // TODO: Validate
+    override fun onBrowsedVideosNearEnd(channel: GuideChannel) {
+        app.guideRepository.loadMoreVideos(channel.id)
     }
 
     // TODO: Validate

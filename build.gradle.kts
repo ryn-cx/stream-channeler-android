@@ -79,6 +79,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.androidx.activity)
+    implementation(libs.androidx.recyclerview)
     implementation(libs.kotlinx.coroutines.android)
     // Reads profile names off the screen for apps that don't give them to accessibility. The model is bundled in the
     // app, so it works without Google Play services.
