@@ -412,6 +412,7 @@ class GuideRepository(
                     var queryIndex = firstQueryIndexToTry
                     var pageIndex = firstPageIndexToTry
                     var pageAttemptCount = 0
+                    var shownChannelCount = 0
                     while (queryIndex < channelList.queries.size && pageAttemptCount < CHANNEL_PAGE_ATTEMPTS) {
                         pageAttemptCount++
                         val channelListQuery = channelList.queries[queryIndex]
@@ -425,12 +426,13 @@ class GuideRepository(
                                 titleId = channelListQuery.titleId,
                             )
                         }
-                        if (pageListItems.isEmpty()) {
+                        if (pageListItems.size < CHANNEL_PAGE_SIZE) {
                             queryIndex++
                             pageIndex = 0
-                            continue
+                        } else {
+                            pageIndex++
                         }
-                        pageIndex++
+                        if (pageListItems.isEmpty()) continue
                         val pageNewlyListedItems = pageListItems.filter { listedChannelIds.add(it.id) }
                         val pageNewlyListedChannelIds = pageNewlyListedItems.map { it.id }
                         if (!channelList.isDiscarded) {
@@ -453,7 +455,8 @@ class GuideRepository(
                             }
                         }
                         pageChannelsLoad.failureProblem?.let { failedChannelsProblem -> loadMoreProblems.add(failedChannelsProblem) }
-                        if (pageAlreadyLoadedCount + pageChannelsLoad.loadedChannels.size > 0) break
+                        shownChannelCount += pageAlreadyLoadedCount + pageChannelsLoad.loadedChannels.size
+                        if (shownChannelCount >= CHANNEL_PAGE_SIZE) break
                     }
                     if (channelList.isDiscarded) return@launch
                     channelList.queryIndex = queryIndex
