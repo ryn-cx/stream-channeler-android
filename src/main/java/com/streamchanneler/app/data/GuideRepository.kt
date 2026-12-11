@@ -873,7 +873,7 @@ class GuideRepository(
         const val CHANNEL_PAGE_SIZE = 20
 
         // TODO: Validate
-        const val LOAD_MORE_VIDEOS_PAGE_SIZE = 100
+        const val LOAD_MORE_VIDEOS_PAGE_SIZE = 512
 
         // TODO: Validate
         const val CHANNEL_PAGE_ATTEMPTS = 8
