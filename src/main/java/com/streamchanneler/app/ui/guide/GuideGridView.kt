@@ -223,6 +223,10 @@ class GuideGridView(
 
     // TODO: Validate
     fun setGuideRows(newGuideRows: List<GuideRow>, newWindowStart: Long) {
+        // The focused cell can move when the rows change, such as when a row loads more or fewer videos or a row is
+        // added above it. A focused cell that was on the screen is kept on the screen, so the selector does not end up
+        // off the screen while the grid stays scrolled to where it was.
+        val focusedCellWasOnScreen = hasFocus() && isFocusedCellOnScreen()
         val previouslyFocusedRow = focusedGuideRow()
         val previouslyFocusedEpisodeId =
             previouslyFocusedRow?.scheduledVideos?.getOrNull(focusedVideoIndex)?.video?.episodeId
@@ -263,6 +267,7 @@ class GuideGridView(
             focusedVideoIndex.coerceIn(CHANNEL_LABEL_VIDEO_INDEX, focusedRow.lastFocusableVideoIndex)
         }
         clampScroll()
+        if (focusedCellWasOnScreen) ensureFocusedCellVisible(animate = false)
         invalidate()
         notifyFocusedCell()
     }
@@ -572,6 +577,15 @@ class GuideGridView(
     }
 
     // TODO: Validate
+    /** Returns whether the focused cell is on the screen once the running scroll animation, if any, ends. */
+    private fun isFocusedCellOnScreen(): Boolean {
+        if (width == 0 || height == 0 || guideRows.isEmpty()) return false
+        val baseScrollX = if (scroller.isFinished) gridScrollX else scroller.finalX
+        val baseScrollY = if (scroller.isFinished) gridScrollY else scroller.finalY
+        return scrollShowingFocusedCell(baseScrollX, baseScrollY) == Pair(baseScrollX, baseScrollY)
+    }
+
+    // TODO: Validate
     private fun ensureFocusedCellVisible(animate: Boolean) {
         if (width == 0 || height == 0) {
             post { ensureFocusedCellVisible(animate = false) }
@@ -579,6 +593,20 @@ class GuideGridView(
         }
         val baseScrollX = if (scroller.isFinished) gridScrollX else scroller.finalX
         val baseScrollY = if (scroller.isFinished) gridScrollY else scroller.finalY
+        val (targetScrollX, targetScrollY) = scrollShowingFocusedCell(baseScrollX, baseScrollY)
+        if (targetScrollX != baseScrollX || targetScrollY != baseScrollY) {
+            scrollToPosition(targetScrollX, targetScrollY, animate)
+        }
+    }
+
+    // TODO: Validate
+    /**
+     * Returns the scroll position closest to the given one that shows the focused cell, as horizontal then vertical
+     * scroll.
+     *
+     * TODO: Warning: This docstring was AI generated.
+     */
+    private fun scrollShowingFocusedCell(baseScrollX: Int, baseScrollY: Int): Pair<Int, Int> {
         val focusedRowTop = focusedRowIndex * rowHeight
         val targetScrollY = when {
             focusedRowTop < baseScrollY -> focusedRowTop
@@ -592,9 +620,7 @@ class GuideGridView(
                 scrollXShowingCell(baseScrollX, focusedCell.guideRow.scheduledLength, LOAD_MORE_VIDEOS_LENGTH)
             is FocusedCell.ChannelLabel, null -> baseScrollX
         }
-        if (targetScrollX != baseScrollX || targetScrollY != baseScrollY) {
-            scrollToPosition(targetScrollX, targetScrollY, animate)
-        }
+        return Pair(targetScrollX.coerceIn(0, maxScrollX()), targetScrollY.coerceIn(0, maxScrollY()))
     }
 
     // TODO: Validate
