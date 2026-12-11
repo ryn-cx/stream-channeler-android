@@ -610,7 +610,7 @@ class GuideRepository(
     }
 
     // TODO: Validate
-    fun loadMoreVideos(channelId: String) {
+    fun loadMoreVideos(channelId: String, onVideosAppended: () -> Unit = {}) {
         val channel = channelsById[channelId] ?: return
         if (!channel.hasMoreVideos || channelId in channelIdToRunningAction) return
         channelIdToRunningAction[channelId] = ChannelEpisodesAction.LOAD_MORE_EPISODES
@@ -648,9 +648,79 @@ class GuideRepository(
                     hasMoreVideos = nextVideosPage.hasMoreVideos,
                 )
                 scheduleGuideCacheSave()
+                onVideosAppended()
             }
             notifyListeners()
         }
+    }
+
+    // TODO: Validate
+    fun mayFindNextVideoOfSameShow(channelId: String, episodeId: String): Boolean {
+        val channel = channelsById[channelId] ?: return false
+        return nextVideoOfSameShowMove(channel.videos, episodeId) != null ||
+            loadsMorePageToFindNextVideoOfSameShow(channel, episodeId)
+    }
+
+    // TODO: Validate
+    /**
+     * Moves the show's next loaded episode up behind the chosen video. When it is not loaded and fewer than 256
+     * episodes follow the chosen video, loads one more page of the channel's episodes and tries again.
+     * onNextVideoNotFound runs when the next episode is still not found.
+     *
+     * TODO: Warning: This docstring was AI generated.
+     */
+    fun moveNextVideoOfSameShowUp(channelId: String, episodeId: String, onNextVideoNotFound: () -> Unit) {
+        val channel = channelsById[channelId] ?: return
+        if (moveLoadedNextVideoOfSameShowUp(channel, episodeId)) return
+        if (!loadsMorePageToFindNextVideoOfSameShow(channel, episodeId)) {
+            onNextVideoNotFound()
+            return
+        }
+        loadMoreVideos(channelId) {
+            val channelWithMoreVideos = channelsById[channelId] ?: return@loadMoreVideos
+            if (!moveLoadedNextVideoOfSameShowUp(channelWithMoreVideos, episodeId)) onNextVideoNotFound()
+        }
+    }
+
+    // TODO: Validate
+    private fun moveLoadedNextVideoOfSameShowUp(channel: GuideChannel, episodeId: String): Boolean {
+        val (nextVideoOfSameShowIndex, insertIndex) = nextVideoOfSameShowMove(channel.videos, episodeId) ?: return false
+        val reorderedVideos = channel.videos.toMutableList()
+        reorderedVideos.add(insertIndex, reorderedVideos.removeAt(nextVideoOfSameShowIndex))
+        channelsById[channel.id] = channel.copy(videos = reorderedVideos)
+        scheduleGuideCacheSave()
+        notifyListeners()
+        return true
+    }
+
+    // TODO: Validate
+    private fun loadsMorePageToFindNextVideoOfSameShow(channel: GuideChannel, episodeId: String): Boolean {
+        val chosenVideoIndex = channel.videos.indexOfFirst { it.episodeId == episodeId }
+        val videoCountAfterChosenVideo = channel.videos.size - chosenVideoIndex - 1
+        return chosenVideoIndex != -1 && channel.hasMoreVideos && videoCountAfterChosenVideo < 256
+    }
+
+    // TODO: Validate
+    /**
+     * Returns the index of the chosen video's show's next loaded episode and the index to move it to, which is just
+     * after the run of that show's episodes already queued after the chosen video, so choosing it again keeps
+     * extending the run. Returns null when no later episode of the show is loaded.
+     *
+     * TODO: Warning: This docstring was AI generated.
+     */
+    private fun nextVideoOfSameShowMove(channelVideos: List<GuideVideo>, episodeId: String): Pair<Int, Int>? {
+        val chosenVideoIndex = channelVideos.indexOfFirst { it.episodeId == episodeId }
+        if (chosenVideoIndex == -1) return null
+        val chosenVideoTitleId = channelVideos[chosenVideoIndex].titleId
+        var lastQueuedVideoIndex = chosenVideoIndex
+        while (lastQueuedVideoIndex + 1 < channelVideos.size &&
+            channelVideos[lastQueuedVideoIndex + 1].titleId == chosenVideoTitleId
+        ) {
+            lastQueuedVideoIndex++
+        }
+        val nextVideoOfSameShowIndex = (lastQueuedVideoIndex + 1 until channelVideos.size)
+            .firstOrNull { channelVideos[it].titleId == chosenVideoTitleId } ?: return null
+        return nextVideoOfSameShowIndex to lastQueuedVideoIndex + 1
     }
 
     // TODO: Validate

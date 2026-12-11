@@ -667,13 +667,26 @@ class GuideActivity : ComponentActivity(), GuideRepository.Listener, GuideGridVi
         val findShowMenuItems = listOf(
             ActionMenuItem("Find All Channels with $showName") { showChannelsWithShow(video.titleId, showName) },
         )
+        val nextEpisodeMenuItems =
+            if (app.guideRepository.mayFindNextVideoOfSameShow(guideRow.channel.id, video.episodeId)) {
+                listOf(
+                    ActionMenuItem("Queue Next Episode") {
+                        app.guideRepository.moveNextVideoOfSameShowUp(guideRow.channel.id, video.episodeId) {
+                            showStatusMessage("Couldn't find the next episode of $showName")
+                        }
+                    },
+                )
+            } else {
+                emptyList()
+            }
         val testBumperMenuItem = ActionMenuItem("Test Bumper") { previewUpNextBumper(guideRow.channel, video) }
         showActionMenu(
             listOfNotNull(
                 shownGuideButtonTitles.titleName ?: "Untitled episode",
                 shownGuideButtonTitles.episodeLabel.takeIf { it.isNotEmpty() },
             ).joinToString(" · "),
-            watchStatusMenuItems(video, guideRow.channel.id) + findShowMenuItems + testBumperMenuItem,
+            watchStatusMenuItems(video, guideRow.channel.id) + nextEpisodeMenuItems + findShowMenuItems +
+                testBumperMenuItem,
         )
     }
 
