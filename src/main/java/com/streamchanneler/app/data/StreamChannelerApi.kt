@@ -293,7 +293,10 @@ class StreamChannelerApi(
     ): GuideVideo {
         val seasonJson = seasonIdToSeasonJson.getJSONObject(episodeJson.getString("season_id"))
         val titleJson = titleIdToTitleJson.getJSONObject(seasonJson.getString("title_id"))
-        val sourceJson = sourceIdToSourceJson.getJSONObject(titleJson.getString("source_id"))
+        // An episode that plays the user's custom media says so with a source of its own. Every other episode's source
+        // is its title's source.
+        val sourceId = episodeJson.optNullableString("source_id") ?: titleJson.getString("source_id")
+        val sourceJson = sourceIdToSourceJson.getJSONObject(sourceId)
         val pluginJson = pluginIdToPluginJson.getJSONObject(sourceJson.getString("plugin_id"))
         val isLinkedToTmdbEpisode = episodeJson.optNullableString("tmdb_record_episode_id") != episodeJson.getString("id")
         val pluginKey = pluginJson.getString("key")
@@ -588,12 +591,21 @@ class StreamChannelerApi(
 
     // TODO: Validate
     private fun absoluteAssetUrl(assetUrl: String?): String? =
-        assetUrl?.let { relativeOrAbsoluteAssetUrl -> URI("$API_ORIGIN/").resolve(relativeOrAbsoluteAssetUrl).toString() }
+        assetUrl?.let { relativeOrAbsoluteAssetUrl ->
+            // The website serves the files under /assets/, such as the custom media source's icon. The API serves
+            // every other relative path.
+            val assetOrigin = if (relativeOrAbsoluteAssetUrl.startsWith(WEBSITE_ASSETS_PATH)) WEBSITE_ORIGIN else API_ORIGIN
+            URI("$assetOrigin/").resolve(relativeOrAbsoluteAssetUrl).toString()
+        }
 
     // TODO: Validate
     companion object {
         // TODO: Validate
         const val API_ORIGIN = "https://api.streamchanneler.com"
+        // TODO: Validate
+        private const val WEBSITE_ORIGIN = "https://streamchanneler.com"
+        // TODO: Validate
+        private const val WEBSITE_ASSETS_PATH = "/assets/"
         // TODO: Validate
         private const val GUIDE_VIDEO_LIMIT = 20
         // TODO: Validate

@@ -23,10 +23,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.streamchanneler.app.playback.PlaybackMonitor
 import com.streamchanneler.app.playback.PlaybackOutcome
+import com.streamchanneler.app.playback.custommedia.CustomMediaVideoLink
 import com.streamchanneler.app.playback.googledrive.GoogleDriveVideos
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.ui.common.dp
@@ -119,8 +122,14 @@ class ArchivePlayerActivity : ComponentActivity(), Player.Listener {
     }
 
     // TODO: Validate
+    @OptIn(UnstableApi::class)
     private fun startPlayback(videoUrl: String) {
-        val newArchivePlayer = ExoPlayer.Builder(this).build()
+        val videoAuthorizationHeader = intent.getStringExtra(EXTRA_VIDEO_AUTHORIZATION_HEADER)
+        val videoRequestHeaders = videoAuthorizationHeader?.let { mapOf("Authorization" to it) }.orEmpty()
+        val videoDataSourceFactory = DefaultHttpDataSource.Factory().setDefaultRequestProperties(videoRequestHeaders)
+        val newArchivePlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(videoDataSourceFactory))
+            .build()
         archivePlayer = newArchivePlayer
         newArchivePlayer.addListener(this)
         playerView.player = newArchivePlayer
@@ -211,6 +220,8 @@ class ArchivePlayerActivity : ComponentActivity(), Player.Listener {
         private const val EXTRA_VIDEO_TITLE = "com.streamchanneler.app.ARCHIVE_VIDEO_TITLE"
         // TODO: Validate
         private const val EXTRA_READY_TO_PLAY_VIDEO_URL = "com.streamchanneler.app.READY_TO_PLAY_VIDEO_URL"
+        // TODO: Validate
+        private const val EXTRA_VIDEO_AUTHORIZATION_HEADER = "com.streamchanneler.app.VIDEO_AUTHORIZATION_HEADER"
 
         // TODO: Validate
         fun playArchiveVideoIntent(context: Context, archiveVideoLink: ArchiveVideoLink, videoTitle: String?): Intent =
@@ -223,6 +234,17 @@ class ArchivePlayerActivity : ComponentActivity(), Player.Listener {
         fun playGoogleDriveVideoIntent(context: Context, googleDriveFileId: String, videoTitle: String?): Intent =
             Intent(context, ArchivePlayerActivity::class.java)
                 .putExtra(EXTRA_READY_TO_PLAY_VIDEO_URL, GoogleDriveVideos.streamUrl(googleDriveFileId))
+                .putExtra(EXTRA_VIDEO_TITLE, videoTitle)
+
+        // TODO: Validate
+        fun playCustomMediaVideoIntent(
+            context: Context,
+            customMediaVideoLink: CustomMediaVideoLink,
+            videoTitle: String?,
+        ): Intent =
+            Intent(context, ArchivePlayerActivity::class.java)
+                .putExtra(EXTRA_READY_TO_PLAY_VIDEO_URL, customMediaVideoLink.videoUrlWithoutSignIn)
+                .putExtra(EXTRA_VIDEO_AUTHORIZATION_HEADER, customMediaVideoLink.basicAuthorizationHeader)
                 .putExtra(EXTRA_VIDEO_TITLE, videoTitle)
     }
 }

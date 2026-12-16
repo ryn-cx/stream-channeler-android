@@ -11,6 +11,7 @@ import com.streamchanneler.app.data.LocalAppStorage
 import com.streamchanneler.app.data.nextPlayableVideo
 import com.streamchanneler.app.playback.archive.ArchiveOrgVideos
 import com.streamchanneler.app.playback.archive.ArchivePlayerActivity
+import com.streamchanneler.app.playback.custommedia.CustomMediaVideos
 import com.streamchanneler.app.playback.googledrive.GoogleDriveVideos
 import com.streamchanneler.app.profiles.ProfilePicker
 import com.streamchanneler.app.streamingapps.StreamingApp
@@ -71,6 +72,9 @@ class VideoPlayer(
     // TODO: Validate
     private fun ownPlayerIntentOfGuideVideo(launchingContext: Context, video: GuideVideo): Intent? {
         val shownVideoTitleName = video.guideButtonTitles(localAppStorage.episodeTitleChoice).titleName
+        CustomMediaVideos.customMediaVideoLinkOfGuideVideo(video)?.let { customMediaVideoLink ->
+            return ArchivePlayerActivity.playCustomMediaVideoIntent(launchingContext, customMediaVideoLink, shownVideoTitleName)
+        }
         ArchiveOrgVideos.archiveVideoLinkOfGuideVideo(video)?.let { archiveVideoLink ->
             return ArchivePlayerActivity.playArchiveVideoIntent(launchingContext, archiveVideoLink, shownVideoTitleName)
         }
