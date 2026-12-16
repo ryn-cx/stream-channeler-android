@@ -3,6 +3,7 @@ package com.streamchanneler.app.data
 
 import com.streamchanneler.app.BuildConfig
 import com.streamchanneler.app.streamingapps.findStreamingSite
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -12,6 +13,8 @@ import java.net.URLEncoder
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Base64
+import java.util.zip.Deflater
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -521,15 +524,18 @@ class StreamChannelerApi(
         body: String?,
         contentType: String,
     ): String {
-        val connection = openHttpConnection(url)
+        // The preferences go in the URL rather than a header because Cloudflare's cache key is the URL. A header
+        // would let the edge serve a response cached for other preferences.
+        val sentUrl = readLocalSourcePreferencesJson()?.let { localSourcePreferencesJson ->
+            val querySeparator = if ('?' in url) '&' else '?'
+            "$url${querySeparator}source_preferences=${encodeSourcePreferencesQuery(localSourcePreferencesJson)}"
+        } ?: url
+        val connection = openHttpConnection(sentUrl)
         try {
             connection.requestMethod = method
             connection.setRequestProperty("Accept", "application/json")
             if (sentAccessToken != null) {
                 connection.setRequestProperty("Authorization", "Bearer $sentAccessToken")
-            }
-            readLocalSourcePreferencesJson()?.let { localSourcePreferencesJson ->
-                connection.setRequestProperty("X-Source-Preferences", localSourcePreferencesJson)
             }
             if (body != null) {
                 connection.doOutput = true
@@ -598,6 +604,30 @@ class StreamChannelerApi(
         private val THUMBNAIL_IMAGE_KINDS_BY_PREFERENCE = listOf("still", "backdrop", "poster")
         // TODO: Validate
         private val INTERNET_ARCHIVE_UPLOADER_QUERY_REGEX = Regex("""uploader:"(.*)"""")
+    }
+}
+
+// TODO: Validate
+/**
+ * Returns the source preferences JSON compressed with raw deflate and encoded as base64url without padding, the format
+ * the API reads from the source_preferences query parameter. The plain JSON for every source is longer than
+ * Cloudflare's 16 KB URL limit once URL-encoded; compressed it is about 3 KB.
+ *
+ * TODO: Warning: This docstring was AI generated.
+ */
+fun encodeSourcePreferencesQuery(sourcePreferencesJson: String): String {
+    val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
+    try {
+        deflater.setInput(sourcePreferencesJson.toByteArray(Charsets.UTF_8))
+        deflater.finish()
+        val compressedBytes = ByteArrayOutputStream()
+        val compressionBuffer = ByteArray(4096)
+        while (!deflater.finished()) {
+            compressedBytes.write(compressionBuffer, 0, deflater.deflate(compressionBuffer))
+        }
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(compressedBytes.toByteArray())
+    } finally {
+        deflater.end()
     }
 }
 
