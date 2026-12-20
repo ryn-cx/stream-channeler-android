@@ -138,7 +138,7 @@ class NextEpisodeCountdown(
     // TODO: Validate
     private fun countdownMessage(secondsLeftInCountdown: Long): String {
         val secondsLabel = if (secondsLeftInCountdown == 1L) "1 second" else "$secondsLeftInCountdown seconds"
-        return "Playing the next episode in $secondsLabel. " +
+        return "Playing the next episode in $secondsLabel." +
             countdownOverlay.skipInstruction("play it now") +
             countdownOverlay.cancelInstruction
     }

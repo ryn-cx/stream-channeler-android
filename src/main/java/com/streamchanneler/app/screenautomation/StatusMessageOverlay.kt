@@ -27,10 +27,10 @@ class StatusMessageOverlay(private val accessibilityService: AccessibilityServic
 
     // TODO: Validate
     val cancelInstruction: String
-        get() = "Press Back to cancel."
+        get() = "\nPress Back to cancel."
 
     // TODO: Validate
-    fun skipInstruction(skipAction: String): String = "Press OK to $skipAction. "
+    fun skipInstruction(skipAction: String): String = "\nPress OK to $skipAction."
 
     // TODO: Validate
     fun show(statusMessage: String, visibleDuration: Long) {

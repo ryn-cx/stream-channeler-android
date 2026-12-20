@@ -107,7 +107,7 @@ class ProfilePickerAutomation(
 
     // TODO: Validate
     private fun stepMessage(armedSession: ProfilePickerSession): String =
-        "${armedSession.streamingSiteName}: ${armedSession.currentStep}… " +
+        "${armedSession.streamingSiteName}: ${armedSession.currentStep}…" +
             (if (armedSession.isInSkippableWait) profilePickerOverlay.skipInstruction("skip the wait") else "") +
             profilePickerOverlay.cancelInstruction
 
