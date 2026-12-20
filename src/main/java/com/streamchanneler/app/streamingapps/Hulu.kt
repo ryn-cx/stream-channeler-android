@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
 import com.streamchanneler.app.screenautomation.ScreenshotButton
+import com.streamchanneler.app.screenautomation.ScreenshotMenu
 import com.streamchanneler.app.screenautomation.TextScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
 
@@ -44,6 +45,14 @@ val huluSite = StreamingSite(
                 profileScreenSignature = TextScreenSignature(
                     shownText = "Who's watching?",
                     textRegion = ScreenRegion(100, 72, 1799, 144),
+                ),
+            ),
+            automaticallyClosedMenus = listOf(
+                ScreenshotMenu(
+                    menuSignature = TextScreenSignature(
+                        shownText = "We're having trouble playing this",
+                        textRegion = ScreenRegion(100, 320, 1240, 430),
+                    ),
                 ),
             ),
         ),
