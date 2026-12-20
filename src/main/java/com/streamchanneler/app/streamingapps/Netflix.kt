@@ -1,6 +1,6 @@
 package com.streamchanneler.app.streamingapps
 
-import com.streamchanneler.app.playback.endrules.P7PositionReset
+import com.streamchanneler.app.playback.endrules.P5PositionReset
 import com.streamchanneler.app.profiles.PinKeypad
 import com.streamchanneler.app.profiles.ProfileList
 import com.streamchanneler.app.profiles.ProfileListDirection
@@ -17,7 +17,7 @@ val netflixSite = StreamingSite(
             launchExtras = mapOf("source" to "30"),
             appLink = { video -> addWwwToUrl(video.url) },
             // Netflix really just sucks.
-            playbackEndRules = { listOf(P7PositionReset()) },
+            playbackEndRules = { listOf(P5PositionReset()) },
             profileScreen = P2RemoteButtonProfileScreen(profileList = ProfileList(ProfileListDirection.TOP_TO_BOTTOM)),
             pinEntry = P3RemoteButtonPinEntry(
                 typesPinWithNumberKeys = true,

@@ -5,7 +5,7 @@ import com.streamchanneler.app.playback.MediaSessionObservation
 import com.streamchanneler.app.playback.MediaState
 
 // TODO: Validate
-class P7PositionReset : PlaybackEndRule {
+class P5PositionReset : PlaybackEndRule {
     // TODO: Validate
     private var furthestPlayedPosition = 0L
 

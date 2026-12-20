@@ -5,7 +5,7 @@ import com.streamchanneler.app.playback.endrules.P4OnScreenElementAppears
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
 import com.streamchanneler.app.playback.endrules.PlaybackEndRule
-import com.streamchanneler.app.playback.endrules.P7PositionReset
+import com.streamchanneler.app.playback.endrules.P5PositionReset
 import com.streamchanneler.app.screenautomation.ViewIdAndTextOnScreen
 import com.streamchanneler.app.screenautomation.ViewIdOnScreen
 import com.streamchanneler.app.streamingapps.primeVideoSite
@@ -40,7 +40,7 @@ class PlaybackEndDetectorTest {
     // TODO: Validate
     @Test
     fun disneyPlusAutoplayingTheNextEpisodeFinishes() {
-        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P7PositionReset()))
+        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P5PositionReset()))
         playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, disneyPlusObservation(0))
         assertEquals(
             WatchStatus.STILL_WATCHING,
@@ -55,7 +55,7 @@ class PlaybackEndDetectorTest {
     // TODO: Validate
     @Test
     fun disneyPlusRestartingBeforeHalfwayKeepsWatching() {
-        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P7PositionReset()))
+        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P5PositionReset()))
         playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, disneyPlusObservation(0))
         playbackEndDetector.watchStatusAfterPoll(launchedAt + 840_000, disneyPlusObservation(14 * 60_000L))
         assertEquals(
@@ -67,7 +67,7 @@ class PlaybackEndDetectorTest {
     // TODO: Validate
     @Test
     fun disneyPlusRewindingPartWayKeepsWatching() {
-        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P7PositionReset()))
+        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P5PositionReset()))
         playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, disneyPlusObservation(0))
         playbackEndDetector.watchStatusAfterPoll(launchedAt + 600_000, disneyPlusObservation(10 * 60_000L))
         assertEquals(

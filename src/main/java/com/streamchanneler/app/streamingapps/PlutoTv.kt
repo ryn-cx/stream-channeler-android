@@ -5,7 +5,7 @@ import android.net.Uri
 import android.view.KeyEvent
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
-import com.streamchanneler.app.playback.endrules.P7PositionReset
+import com.streamchanneler.app.playback.endrules.P5PositionReset
 import com.streamchanneler.app.screenautomation.ViewIdOnScreen
 
 // TODO: Validate
@@ -49,7 +49,7 @@ val plutoTvSite = StreamingSite(
             playbackEndRules = {
                 listOf(
                     // There's basically nothing for this app.
-                    P7PositionReset(),
+                    P5PositionReset(),
                 )
             },
             nextEpisodeCard = NextEpisodeCard(
