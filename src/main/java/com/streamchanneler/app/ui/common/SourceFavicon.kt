@@ -62,7 +62,7 @@ fun Canvas.drawSourceFavicon(faviconBitmap: Bitmap, faviconBox: Rect, faviconPai
 
 // TODO: Validate
 /** A source favicon that fits inside its bounds without being cropped or stretched. */
-class SourceFaviconDrawable(private val faviconBitmap: Bitmap) : Drawable() {
+class SourceFaviconDrawable(faviconBitmap: Bitmap? = null) : Drawable() {
     // TODO: Validate
     private val faviconPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
@@ -70,15 +70,28 @@ class SourceFaviconDrawable(private val faviconBitmap: Bitmap) : Drawable() {
     private val reusableFaviconDestination = Rect()
 
     // TODO: Validate
+    // The settings tabs and rows are built before the favicons are downloaded, so this draws nothing until its favicon arrives.
+    var faviconBitmap: Bitmap? = faviconBitmap
+        set(downloadedFaviconBitmap) {
+            field = downloadedFaviconBitmap
+            // The tab or row set square bounds before the favicon arrived. They keep their height, and their width
+            // now follows the favicon's own shape.
+            setBounds(bounds.left, bounds.top, bounds.left + sourceFaviconWidth(downloadedFaviconBitmap, bounds.height()), bounds.bottom)
+            invalidateSelf()
+        }
+
+    // TODO: Validate
     override fun draw(canvas: Canvas) {
-        canvas.drawSourceFavicon(faviconBitmap, bounds, faviconPaint, reusableFaviconDestination)
+        faviconBitmap?.let { shownFaviconBitmap ->
+            canvas.drawSourceFavicon(shownFaviconBitmap, bounds, faviconPaint, reusableFaviconDestination)
+        }
     }
 
     // TODO: Validate
-    override fun getIntrinsicWidth(): Int = faviconBitmap.width
+    override fun getIntrinsicWidth(): Int = faviconBitmap?.width ?: -1
 
     // TODO: Validate
-    override fun getIntrinsicHeight(): Int = faviconBitmap.height
+    override fun getIntrinsicHeight(): Int = faviconBitmap?.height ?: -1
 
     // TODO: Validate
     override fun setAlpha(alpha: Int) {

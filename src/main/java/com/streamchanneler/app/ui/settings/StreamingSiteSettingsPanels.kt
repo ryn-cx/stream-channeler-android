@@ -3,15 +3,18 @@ package com.streamchanneler.app.ui.settings
 
 import android.app.Activity
 import android.graphics.drawable.Drawable
+import android.widget.EditText
 import android.widget.LinearLayout
 import com.streamchanneler.app.screenautomation.ScreenAutomationService
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.streamingapps.ALL_STREAMING_SITES
 import com.streamchanneler.app.streamingapps.PlayNextEpisodeWhen
+import com.streamchanneler.app.streamingapps.StreamingApp
 import com.streamchanneler.app.streamingapps.StreamingApps
 import com.streamchanneler.app.streamingapps.StreamingSite
 import com.streamchanneler.app.streamingapps.StreamingSiteSettings
 import com.streamchanneler.app.streamingapps.StreamingSiteToggleSetting
+import com.streamchanneler.app.ui.common.SourceFaviconDrawable
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.unfocusableTextLabel
@@ -41,11 +44,7 @@ internal class StreamingSiteSettingsPanels(
         .filter { profileStreamingApp -> profileStreamingApp.pinEntry != null }
         .distinctBy { profileStreamingApp -> profileStreamingApp.site.pluginKey }
     // TODO: Validate
-    private val pluginKeyToSiteFaviconDrawables = mutableMapOf<String, MutableList<SiteFaviconDrawable>>()
-    // TODO: Validate
-    private var allAppsUnsavedProfileName: String? = null
-    // TODO: Validate
-    private var allAppsUnsavedProfilePin: String? = null
+    private val pluginKeyToSiteFaviconDrawables = mutableMapOf<String, MutableList<SourceFaviconDrawable>>()
 
     // TODO: Validate
     fun addTabs(settingsTabs: SettingsTabs) {
@@ -94,49 +93,82 @@ internal class StreamingSiteSettingsPanels(
             allAppsPanelColumn.addView(activity.sectionHeading("Streaming profile"))
             allAppsPanelColumn.addView(activity.streamingProfileWarning(), activity.rowSpacingLayoutParams())
         }
-        if (streamingAppsPickingProfilesByName.isNotEmpty()) {
-            settingRows.addRowWithSaveButton(
-                allAppsPanelColumn,
-                streamingAppIcons = streamingAppsPickingProfilesByName.map { siteFavicon(it.site) },
-                settingLabel = "Profile name in every app",
-                settingRowEnd = { SettingRowEnd.Value(allAppsProfileNameLabel()) },
-                hasUnsavedChange = { allAppsUnsavedProfileName != null },
-                onChosen = { editAllAppsProfileName() },
-                onSaved = {
-                    allAppsUnsavedProfileName?.let { unsavedProfileName ->
-                        streamingProfileSettings.saveProfiles(
-                            streamingAppsPickingProfilesByName.map { profileStreamingApp ->
-                                streamingProfileSettings.savedProfile(profileStreamingApp.site.pluginKey)
-                                    .copy(profileName = unsavedProfileName)
-                            },
-                        )
-                    }
-                    allAppsUnsavedProfileName = null
-                },
-            )
-        }
-        if (streamingAppsTakingProfilePins.isNotEmpty()) {
-            settingRows.addRowWithSaveButton(
-                allAppsPanelColumn,
-                streamingAppIcons = streamingAppsTakingProfilePins.map { siteFavicon(it.site) },
-                settingLabel = "Profile PIN in every app",
-                settingRowEnd = { SettingRowEnd.Value(allAppsProfilePinLabel()) },
-                hasUnsavedChange = { allAppsUnsavedProfilePin != null },
-                onChosen = { editAllAppsProfilePin() },
-                onSaved = {
-                    allAppsUnsavedProfilePin?.let { unsavedProfilePin ->
-                        streamingProfileSettings.saveProfiles(
-                            streamingAppsTakingProfilePins.map { pinStreamingApp ->
-                                streamingProfileSettings.savedProfile(pinStreamingApp.site.pluginKey)
-                                    .copy(profilePin = unsavedProfilePin)
-                            },
-                        )
-                    }
-                    allAppsUnsavedProfilePin = null
-                },
-            )
-        }
+        addAllAppsProfileRow(
+            allAppsPanelColumn,
+            profileStreamingApps = streamingAppsPickingProfilesByName,
+            settingLabel = "Profile name in every app",
+            dialogMessage = { profileAppNames ->
+                "When $profileAppNames asks who is watching after the guide opens it, this profile is picked for you. " +
+                    "Leave the name empty to pick the profile each app highlights, usually the last one used. Apps that " +
+                    "can't read profile names keep their own setting. Nothing is saved until you choose Save next to " +
+                    "the profile name."
+            },
+            savedValueOfSite = localAppStorage::streamingProfileName,
+            shownValueLabel = { shownProfileName -> shownProfileName.ifEmpty { HIGHLIGHTED_PROFILE_LABEL } },
+            valueInput = { shownProfileName -> activity.profileNameInput("Profile name, exactly as the apps show it", shownProfileName) },
+            profileWithValue = { savedProfile, profileName -> savedProfile.copy(profileName = profileName) },
+        )
+        addAllAppsProfileRow(
+            allAppsPanelColumn,
+            profileStreamingApps = streamingAppsTakingProfilePins,
+            settingLabel = "Profile PIN in every app",
+            dialogMessage = { pinAppNames ->
+                "When $pinAppNames asks for the picked profile's PIN, this PIN is entered for you. Leave the PIN empty " +
+                    "to enter it yourself. Nothing is saved until you choose Save next to the profile PIN."
+            },
+            savedValueOfSite = localAppStorage::streamingProfilePin,
+            shownValueLabel = ::hiddenProfilePinLabel,
+            valueInput = activity::profilePinInput,
+            profileWithValue = { savedProfile, profilePin -> savedProfile.copy(profilePin = profilePin) },
+        )
         return allAppsPanelColumn
+    }
+
+    // TODO: Validate
+    /** Adds a row that edits one streaming profile value, such as the profile name, in every app of [profileStreamingApps]. */
+    private fun addAllAppsProfileRow(
+        allAppsPanelColumn: LinearLayout,
+        profileStreamingApps: List<StreamingApp>,
+        settingLabel: String,
+        dialogMessage: (profileAppNames: String) -> String,
+        savedValueOfSite: (pluginKey: String) -> String,
+        shownValueLabel: (String) -> String,
+        valueInput: (shownValue: String) -> EditText,
+        profileWithValue: (SiteStreamingProfile, String) -> SiteStreamingProfile,
+    ) {
+        if (profileStreamingApps.isEmpty()) return
+        var unsavedValue: String? = null
+        val sharedSavedValue = {
+            profileStreamingApps.map { profileStreamingApp -> savedValueOfSite(profileStreamingApp.site.pluginKey) }.distinct().singleOrNull()
+        }
+        settingRows.addRowWithSaveButton(
+            allAppsPanelColumn,
+            streamingAppIcons = profileStreamingApps.map { siteFavicon(it.site) },
+            settingLabel = settingLabel,
+            settingRowEnd = { SettingRowEnd.Value((unsavedValue ?: sharedSavedValue())?.let(shownValueLabel) ?: "Mixed") },
+            hasUnsavedChange = { unsavedValue != null },
+            onChosen = {
+                activity.showSingleInputDialog(
+                    title = settingLabel,
+                    message = dialogMessage(profileStreamingApps.joinToString { it.site.pluginKey }),
+                    input = valueInput(unsavedValue ?: sharedSavedValue().orEmpty()),
+                    confirmButtonLabel = "Done",
+                ) { enteredValue ->
+                    unsavedValue = enteredValue
+                    afterSettingChanged()
+                }
+            },
+            onSaved = {
+                unsavedValue?.let { savedValue ->
+                    streamingProfileSettings.saveProfiles(
+                        profileStreamingApps.map { profileStreamingApp ->
+                            profileWithValue(streamingProfileSettings.savedProfile(profileStreamingApp.site.pluginKey), savedValue)
+                        },
+                    )
+                }
+                unsavedValue = null
+            },
+        )
     }
 
     // TODO: Validate
@@ -250,7 +282,7 @@ internal class StreamingSiteSettingsPanels(
     // TODO: Validate
     // Each tab and row gets its own drawable because each one sets its own icon size on it.
     private fun siteFavicon(streamingSite: StreamingSite): Drawable =
-        SiteFaviconDrawable().also { siteFaviconDrawable ->
+        SourceFaviconDrawable().also { siteFaviconDrawable ->
             pluginKeyToSiteFaviconDrawables.getOrPut(streamingSite.pluginKey) { mutableListOf() }.add(siteFaviconDrawable)
         }
 
@@ -316,65 +348,6 @@ internal class StreamingSiteSettingsPanels(
     // TODO: Validate
     private fun accessibilityNeededNote(isFeatureOn: Boolean): String =
         if (isFeatureOn && !ScreenAutomationService.isEnabled(activity)) ", but needs accessibility allowed on the General tab" else ""
-
-    // TODO: Validate
-    private fun allAppsProfileNameLabel(): String {
-        val shownProfileName = allAppsUnsavedProfileName ?: sharedSavedProfileName() ?: return "Mixed"
-        return shownProfileName.ifEmpty { HIGHLIGHTED_PROFILE_LABEL }
-    }
-
-    // TODO: Validate
-    private fun allAppsProfilePinLabel(): String {
-        val shownProfilePin = allAppsUnsavedProfilePin ?: sharedSavedProfilePin() ?: return "Mixed"
-        return hiddenProfilePinLabel(shownProfilePin)
-    }
-
-    // TODO: Validate
-    private fun sharedSavedProfileName(): String? =
-        streamingAppsPickingProfilesByName.map { profileStreamingApp ->
-            localAppStorage.streamingProfileName(profileStreamingApp.site.pluginKey)
-        }.distinct().singleOrNull()
-
-    // TODO: Validate
-    private fun sharedSavedProfilePin(): String? =
-        streamingAppsTakingProfilePins.map { pinStreamingApp ->
-            localAppStorage.streamingProfilePin(pinStreamingApp.site.pluginKey)
-        }.distinct().singleOrNull()
-
-    // TODO: Validate
-    private fun editAllAppsProfileName() {
-        val profileAppNames = streamingAppsPickingProfilesByName.joinToString { it.site.pluginKey }
-        activity.showSingleInputDialog(
-            title = "Profile name in every app",
-            message = "When $profileAppNames asks who is watching after the guide opens it, this profile is picked for you. " +
-                "Leave the name empty to pick the profile each app highlights, usually the last one used. Apps that " +
-                "can't read profile names keep their own setting. Nothing is saved until you choose Save next to " +
-                "the profile name.",
-            input = activity.profileNameInput(
-                "Profile name, exactly as the apps show it",
-                allAppsUnsavedProfileName ?: sharedSavedProfileName().orEmpty(),
-            ),
-            confirmButtonLabel = "Done",
-        ) { enteredProfileName ->
-            allAppsUnsavedProfileName = enteredProfileName
-            afterSettingChanged()
-        }
-    }
-
-    // TODO: Validate
-    private fun editAllAppsProfilePin() {
-        val pinAppNames = streamingAppsTakingProfilePins.joinToString { it.site.pluginKey }
-        activity.showSingleInputDialog(
-            title = "Profile PIN in every app",
-            message = "When $pinAppNames asks for the picked profile's PIN, this PIN is entered for you. Leave the PIN empty " +
-                "to enter it yourself. Nothing is saved until you choose Save next to the profile PIN.",
-            input = activity.profilePinInput(allAppsUnsavedProfilePin ?: sharedSavedProfilePin().orEmpty()),
-            confirmButtonLabel = "Done",
-        ) { enteredProfilePin ->
-            allAppsUnsavedProfilePin = enteredProfilePin
-            afterSettingChanged()
-        }
-    }
 }
 
 // TODO: Validate
