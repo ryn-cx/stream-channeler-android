@@ -30,28 +30,20 @@ val plutoTvSite = StreamingSite(
             packageName = "tv.pluto.android",
             isSupportedVersion = { installedVersionName -> !isLeanbackVersion(installedVersionName) },
             appLink = ::videoAppLink,
-            playbackEndRules = {
-                listOf(
-                    // Pluto has ads but the media title does not change.
-                    P1MediaTitleChange(),
-                )
-            },
+            // Pluto has ads but the media title does not change.
+            playbackEndRules = { listOf(P1MediaTitleChange()) },
             nextEpisodeCard = NextEpisodeCard(
                 shownElement = ViewIdOnScreen(viewId = "tv.pluto.android:id/nextEpsBtn"),
                 autoplayCancelKeyCodes = listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER),
             ),
         ),
+        // Older version of the app.
         StreamingApp(
             packageName = "tv.pluto.android",
-            // Older version of the app.
             isSupportedVersion = ::isLeanbackVersion,
             appLink = ::leanbackVideoAppLink,
-            playbackEndRules = {
-                listOf(
-                    // There's basically nothing for this app.
-                    P5PositionReset(),
-                )
-            },
+            // There's basically nothing for this app.
+            playbackEndRules = { listOf(P5PositionReset()) },
             nextEpisodeCard = NextEpisodeCard(
                 shownElement = ViewIdOnScreen(viewId = "tv.pluto.android:id/countdown_title"),
                 autoplayCancelButtons = listOf(ViewIdOnScreen(viewId = "tv.pluto.android:id/watch_credit_button")),

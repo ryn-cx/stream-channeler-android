@@ -14,7 +14,6 @@ import com.streamchanneler.app.screenautomation.ScreenshotMenu
 // TODO: Validate
 data class StreamingApp(
     val packageName: String,
-    // Two entries can share a package name when versions of the app differ. Each entry then says which versions it covers.
     val isSupportedVersion: (installedVersionName: String) -> Boolean = { true },
     val launchExtras: Map<String, String> = emptyMap(),
     val appLink: (video: GuideVideo) -> String? = { null },
@@ -32,7 +31,6 @@ data class StreamingApp(
     val skipAdButton: PlayerButton? = null,
     val profileScreen: StreamingProfileScreen? = null,
     val pinEntry: StreamingPinEntry? = null,
-    // Menus that the app sometimes shows, such as error messages, which are closed automatically whenever they appear.
     val automaticallyClosedMenus: List<ScreenshotMenu> = emptyList(),
 ) {
     // TODO: Validate

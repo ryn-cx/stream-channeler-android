@@ -8,7 +8,9 @@ class P1MediaTitleChange(private val realTitleWaitTime: Long = 0L) : PlaybackEnd
     // TODO: Validate
     private var startedMediaTitle: String? = null
 
-    // TODO: Validate
+    // YouTube sometimes starts playing a video, then immediately stops and asks for the user's profile, which
+    // changes the media title before the real video plays. startedPlayingAt is used to wait for a video to play for a
+    // specific amount of time before it will be considered started.
     private var startedPlayingAt = 0L
 
     // TODO: Validate
