@@ -7,13 +7,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // TODO: Validate
-enum class PlayerButtonKind(val label: String, val canBeClicked: Boolean, val canPlayNextEpisode: Boolean) {
-    SKIP_INTRO("Skip Intro", canBeClicked = true, canPlayNextEpisode = false),
-    SKIP_RECAP("Skip Recap", canBeClicked = true, canPlayNextEpisode = false),
-    SKIP_CREDITS("Skip Credits", canBeClicked = true, canPlayNextEpisode = true),
-    SKIP_PREVIEW("Skip Preview", canBeClicked = true, canPlayNextEpisode = false),
-    SKIP_AD("Skip Ad", canBeClicked = true, canPlayNextEpisode = false),
-    NEXT_EPISODE("Next Episode", canBeClicked = false, canPlayNextEpisode = true),
+enum class PlayerButtonKind(val label: String, val canBeClicked: Boolean) {
+    SKIP_INTRO("Skip Intro", canBeClicked = true),
+    SKIP_RECAP("Skip Recap", canBeClicked = true),
+    SKIP_CREDITS("Skip Credits", canBeClicked = true),
+    SKIP_PREVIEW("Skip Preview", canBeClicked = true),
+    SKIP_AD("Skip Ad", canBeClicked = true),
+    NEXT_EPISODE("Next Episode", canBeClicked = false),
     ;
 
     // TODO: Validate
@@ -76,43 +76,34 @@ private inline fun <reified EnumType : Enum<EnumType>> JSONObject.enumEntriesNam
 }
 
 // TODO: Validate
-sealed class StreamingSiteToggleSetting(val settingLabel: String) {
+data class StreamingSiteToggleSetting(val playerButtonKind: PlayerButtonKind) {
     // TODO: Validate
-    abstract fun isTurnedOnInSiteSettings(streamingSiteSettings: StreamingSiteSettings): Boolean
-
-    // TODO: Validate
-    abstract fun siteSettingsWithSettingTurnedOnOrOff(streamingSiteSettings: StreamingSiteSettings, isOn: Boolean): StreamingSiteSettings
+    val settingLabel: String
+        get() = "Click the ${playerButtonKind.label} button"
 
     // TODO: Validate
-    abstract fun doesStreamingAppHaveFeature(streamingApp: StreamingApp): Boolean
+    fun isTurnedOnInSiteSettings(streamingSiteSettings: StreamingSiteSettings): Boolean =
+        playerButtonKind in streamingSiteSettings.clickedPlayerButtons
 
     // TODO: Validate
-    data class ClicksPlayerButton(val playerButtonKind: PlayerButtonKind) :
-        StreamingSiteToggleSetting("Click the ${playerButtonKind.label} button") {
-        // TODO: Validate
-        override fun isTurnedOnInSiteSettings(streamingSiteSettings: StreamingSiteSettings): Boolean =
-            playerButtonKind in streamingSiteSettings.clickedPlayerButtons
+    fun siteSettingsWithSettingTurnedOnOrOff(streamingSiteSettings: StreamingSiteSettings, isOn: Boolean): StreamingSiteSettings =
+        streamingSiteSettings.copy(
+            clickedPlayerButtons = if (isOn) {
+                streamingSiteSettings.clickedPlayerButtons + playerButtonKind
+            } else {
+                streamingSiteSettings.clickedPlayerButtons - playerButtonKind
+            },
+        )
 
-        // TODO: Validate
-        override fun siteSettingsWithSettingTurnedOnOrOff(streamingSiteSettings: StreamingSiteSettings, isOn: Boolean): StreamingSiteSettings =
-            streamingSiteSettings.copy(
-                clickedPlayerButtons = if (isOn) {
-                    streamingSiteSettings.clickedPlayerButtons + playerButtonKind
-                } else {
-                    streamingSiteSettings.clickedPlayerButtons - playerButtonKind
-                },
-            )
-
-        // TODO: Validate
-        override fun doesStreamingAppHaveFeature(streamingApp: StreamingApp): Boolean =
-            playerButtonKind.playerButtonOfStreamingApp(streamingApp) != null
-    }
+    // TODO: Validate
+    fun doesStreamingAppHaveFeature(streamingApp: StreamingApp): Boolean =
+        playerButtonKind.playerButtonOfStreamingApp(streamingApp) != null
 
     // TODO: Validate
     companion object {
         // TODO: Validate
         val entries: List<StreamingSiteToggleSetting> by lazy {
-            PlayerButtonKind.entries.filter { it.canBeClicked }.map(::ClicksPlayerButton)
+            PlayerButtonKind.entries.filter { it.canBeClicked }.map(::StreamingSiteToggleSetting)
         }
     }
 }
