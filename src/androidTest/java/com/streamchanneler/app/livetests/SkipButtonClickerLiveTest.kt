@@ -14,7 +14,7 @@ import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.streamchanneler.app.playback.estimatedPosition
 import com.streamchanneler.app.playback.NextEpisodeAutoplayCanceller
-import com.streamchanneler.app.playback.ScreenshotSkipButtonClicker
+import com.streamchanneler.app.playback.ScreenshotPlayerAutomation
 import com.streamchanneler.app.playback.SkipButtonClicker
 import com.streamchanneler.app.profiles.StreamingTestDevice
 import com.streamchanneler.app.profiles.StreamingTestProfiles
@@ -325,9 +325,7 @@ class SkipButtonClickerLiveTest {
         val screenshotSkipButtonKinds = streamingApp.skipButtonTextsInScreenshots.keys.filter { it.canBeClicked }.toSet()
         val nextEpisodeAutoplayCancelButtons = streamingApp.nextEpisodeAutoplayCancelButtonsInScreenshots
         if (skipButtonClickerByKind.isEmpty() && screenshotSkipButtonKinds.isEmpty()) return null
-        val screenshotSkipButtonClicker = streamingApp
-            .takeIf { screenshotSkipButtonKinds.isNotEmpty() || nextEpisodeAutoplayCancelButtons.isNotEmpty() }
-            ?.let { ScreenshotSkipButtonClicker(it.skipButtonTextsInScreenshots, nextEpisodeAutoplayCancelButtons) }
+        val screenshotPlayerAutomation = ScreenshotPlayerAutomation.ofStreamingApp(streamingApp)
         val seenScreenshotClickLogLines = mutableSetOf<String>()
         return check@{
             val clickedAccessibilitySkipButtonKind = StreamingTestDevice.runOnMainThreadAndWait {
@@ -335,11 +333,11 @@ class SkipButtonClickerLiveTest {
                     skipButtonClicker.clickWhenShowing(packageName, System.currentTimeMillis())
                 }?.key
             }
-            if (clickedAccessibilitySkipButtonKind != null || screenshotSkipButtonClicker == null) {
+            if (clickedAccessibilitySkipButtonKind != null || screenshotPlayerAutomation == null) {
                 return@check clickedAccessibilitySkipButtonKind
             }
             StreamingTestDevice.runOnMainThreadAndWait {
-                screenshotSkipButtonClicker.startClickingShownButtons(
+                screenshotPlayerAutomation.startClickingShownButtons(
                     packageName,
                     screenshotSkipButtonKinds,
                     clicksNextEpisodeAutoplayCancelButton = true,
@@ -408,7 +406,7 @@ class SkipButtonClickerLiveTest {
         // TODO: Validate
         const val TAG = "SkipButtonClickerLive"
         // TODO: Validate
-        const val SCREENSHOT_CLICKER_LOG_TAG = "ScreenshotSkipButtons"
+        const val SCREENSHOT_CLICKER_LOG_TAG = "ScreenshotPlayerAutomation"
         // TODO: Validate
         const val MEDIA_CONTENT_CONTROL_PERMISSION = "android.permission.MEDIA_CONTENT_CONTROL"
 

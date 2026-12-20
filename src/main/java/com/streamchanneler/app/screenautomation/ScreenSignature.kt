@@ -39,7 +39,14 @@ sealed interface ScreenSignature
 
 // TODO: Validate
 /** The screen is showing when [shownText] is read with its center inside [textRegion]. */
-data class TextScreenSignature(val shownText: String, val textRegion: ScreenRegion) : ScreenSignature
+data class TextScreenSignature(val shownText: String, val textRegion: ScreenRegion) : ScreenSignature {
+    // TODO: Validate
+    /** Returns whether [shownText] was read with its center inside [textRegion], given the bounds of every read text. */
+    fun isShownIn(shownTextBoundsByText: Map<String, Rect>, screenPixels: ScreenPixels): Boolean {
+        val shownTextBounds = shownTextBoundsByText[shownText] ?: return false
+        return textRegion.containsCenterOf(shownTextBounds, screenPixels)
+    }
+}
 
 // TODO: Validate
 /**

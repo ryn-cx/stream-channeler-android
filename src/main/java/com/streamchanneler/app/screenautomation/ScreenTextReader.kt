@@ -54,10 +54,7 @@ class ScreenTextReader {
         textScreenSignatures: List<TextScreenSignature>,
     ): TextScreenSignature? {
         val shownTextBoundsByText = boundsOfShownButtonTexts(screenPixels, textScreenSignatures.map { it.shownText })
-        return textScreenSignatures.firstOrNull { textScreenSignature ->
-            val shownTextBounds = shownTextBoundsByText[textScreenSignature.shownText] ?: return@firstOrNull false
-            textScreenSignature.textRegion.containsCenterOf(shownTextBounds, screenPixels)
-        }
+        return textScreenSignatures.firstOrNull { textScreenSignature -> textScreenSignature.isShownIn(shownTextBoundsByText, screenPixels) }
     }
 
     // TODO: Validate

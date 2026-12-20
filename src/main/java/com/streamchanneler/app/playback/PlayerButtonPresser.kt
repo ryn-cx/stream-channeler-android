@@ -19,16 +19,14 @@ class PlayerButtonPresser(private val streamingApp: StreamingApp, private val lo
         }.toMap()
 
     // TODO: Validate
-    private val screenshotSkipButtonClicker: ScreenshotSkipButtonClicker? = streamingApp
-        .takeIf { it.skipButtonTextsInScreenshots.isNotEmpty() || it.nextEpisodeAutoplayCancelButtonsInScreenshots.isNotEmpty() }
-        ?.let { ScreenshotSkipButtonClicker(it.skipButtonTextsInScreenshots, it.nextEpisodeAutoplayCancelButtonsInScreenshots) }
+    private val screenshotPlayerAutomation = ScreenshotPlayerAutomation.ofStreamingApp(streamingApp)
 
     // TODO: Validate
     private val nextEpisodeAutoplayCanceller = NextEpisodeAutoplayCanceller.ofStreamingApp(streamingApp)
 
     // TODO: Validate
     private val hasButtonsToPress = skipButtonClickerByPlayerButtonKind.isNotEmpty() ||
-        screenshotSkipButtonClicker != null ||
+        screenshotPlayerAutomation != null ||
         nextEpisodeAutoplayCanceller != null
 
     // TODO: Validate
@@ -47,7 +45,7 @@ class PlayerButtonPresser(private val streamingApp: StreamingApp, private val lo
         }
         val cancelsNextEpisodeAutoplay = PlayNextEpisodeWhen.NEXT_EPISODE_BUTTON_APPEARS !in
             streamingApp.activePlayNextEpisodeMoments(streamingSiteSettings.checkedPlayNextEpisodeMoments)
-        screenshotSkipButtonClicker?.startClickingShownButtons(
+        screenshotPlayerAutomation?.startClickingShownButtons(
             playingPackageName,
             streamingSiteSettings.clickedPlayerButtons,
             clicksNextEpisodeAutoplayCancelButton = cancelsNextEpisodeAutoplay,
@@ -58,7 +56,7 @@ class PlayerButtonPresser(private val streamingApp: StreamingApp, private val lo
 
     // TODO: Validate
     fun close() {
-        screenshotSkipButtonClicker?.close()
+        screenshotPlayerAutomation?.close()
     }
 
     // TODO: Validate

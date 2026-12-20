@@ -9,6 +9,7 @@ import com.streamchanneler.app.profiles.StreamingPinEntry
 import com.streamchanneler.app.profiles.StreamingProfileScreen
 import com.streamchanneler.app.screenautomation.PlayerButton
 import com.streamchanneler.app.screenautomation.ScreenshotButton
+import com.streamchanneler.app.screenautomation.ScreenshotMenu
 
 // TODO: Validate
 data class StreamingApp(
@@ -31,6 +32,8 @@ data class StreamingApp(
     val skipAdButton: PlayerButton? = null,
     val profileScreen: StreamingProfileScreen? = null,
     val pinEntry: StreamingPinEntry? = null,
+    // Menus that the app sometimes shows, such as error messages, which are closed automatically whenever they appear.
+    val automaticallyClosedMenus: List<ScreenshotMenu> = emptyList(),
 ) {
     // TODO: Validate
     val site: StreamingSite
