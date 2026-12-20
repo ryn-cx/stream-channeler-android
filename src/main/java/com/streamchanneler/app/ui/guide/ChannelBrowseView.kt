@@ -20,16 +20,13 @@ import android.text.SpannableStringBuilder
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.streamchanneler.app.data.EpisodeTitleChoice
-import com.streamchanneler.app.data.EpisodeTitleWebsite
 import com.streamchanneler.app.data.GuideChannel
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.data.detailTitleLinesOf
 import com.streamchanneler.app.data.shownAirDateOf
 import com.streamchanneler.app.data.shownDurationOf
 import com.streamchanneler.app.ui.common.ImageLoader
-import com.streamchanneler.app.ui.common.SourceFaviconDrawable
 import com.streamchanneler.app.ui.common.SourceFaviconImageView
-import com.streamchanneler.app.ui.common.TmdbLogoDrawable
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.dpFloat
@@ -73,21 +70,10 @@ class ChannelBrowseView(
     private var episodeTitleChoice: EpisodeTitleChoice? = null
 
     // TODO: Validate
-    private val channelNameText = TextView(context).apply {
-        textSize = 24f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(UiColors.TEXT)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
+    private val channelNameText = singleLineText(context, 24f, UiColors.TEXT).apply { setTypeface(typeface, Typeface.BOLD) }
 
     // TODO: Validate
-    private val channelAuthorText = TextView(context).apply {
-        textSize = 14f
-        setTextColor(UiColors.TEXT_MUTED)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
+    private val channelAuthorText = singleLineText(context, 14f, UiColors.TEXT_MUTED)
 
     // TODO: Validate
     private val episodeRowsAdapter = EpisodeRowsAdapter()
@@ -286,12 +272,7 @@ class ChannelBrowseView(
         private val seasonAndEpisodeLinesText = singleLineText(context, 13f, UiColors.TEXT_MUTED)
 
         // TODO: Validate
-        private val descriptionText = TextView(context).apply {
-            textSize = 12f
-            setTextColor(UiColors.TEXT_MUTED)
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        }
+        private val descriptionText = singleLineText(context, 12f, UiColors.TEXT_MUTED).apply { maxLines = 2 }
 
         // TODO: Validate
         private var shownVideo: GuideVideo? = null
@@ -367,10 +348,7 @@ class ChannelBrowseView(
             descriptionText.visibility = if (description.isEmpty()) View.GONE else View.VISIBLE
             showTitleText(video, shownEpisodeTitleChoice)
             val detailTitleLines = detailTitleLinesOf(video, shownEpisodeTitleChoice)
-            val linesShowSourceFavicon = detailTitleLines.differingOtherWebsite == EpisodeTitleWebsite.SOURCE &&
-                (listOfNotNull(detailTitleLines.titleNameLine) + detailTitleLines.seasonAndEpisodeLines)
-                    .any { it.differingOtherWebsiteLine != null }
-            if (linesShowSourceFavicon && imageLoader.cachedBitmap(video.faviconUrl) == null) {
+            if (detailTitleLines.showsSourceFavicon && imageLoader.cachedBitmap(video.faviconUrl) == null) {
                 // The text is written without the favicon in parentheses until the favicon loads, and then again with it.
                 imageLoader.loadBitmap(video.faviconUrl) {
                     if (shownVideo == video) showTitleText(video, shownEpisodeTitleChoice)
@@ -381,11 +359,7 @@ class ChannelBrowseView(
         // TODO: Validate
         private fun showTitleText(video: GuideVideo, shownEpisodeTitleChoice: EpisodeTitleChoice) {
             val detailTitleLines = detailTitleLinesOf(video, shownEpisodeTitleChoice)
-            val otherWebsiteIcon = when (detailTitleLines.differingOtherWebsite) {
-                EpisodeTitleWebsite.TMDB -> TmdbLogoDrawable()
-                EpisodeTitleWebsite.SOURCE -> imageLoader.cachedBitmap(video.faviconUrl)?.let(::SourceFaviconDrawable)
-                null -> null
-            }
+            val otherWebsiteIcon = differingOtherWebsiteIcon(detailTitleLines.differingOtherWebsite, video.faviconUrl, imageLoader)
             val titleNameLine = detailTitleLines.titleNameLine
             titleNameText.text = if (titleNameLine == null) {
                 ""

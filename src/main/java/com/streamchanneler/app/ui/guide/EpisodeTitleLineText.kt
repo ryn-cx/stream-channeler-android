@@ -10,7 +10,10 @@ import android.text.style.StyleSpan
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import com.streamchanneler.app.data.EpisodeTitleLine
+import com.streamchanneler.app.data.EpisodeTitleWebsite
 import com.streamchanneler.app.ui.common.CenteredIconSpan
+import com.streamchanneler.app.ui.common.ImageLoader
+import com.streamchanneler.app.ui.common.SourceFaviconDrawable
 import com.streamchanneler.app.ui.common.TmdbLogoDrawable
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
@@ -84,4 +87,19 @@ private fun appendLabelAndText(shownLineText: SpannableStringBuilder, label: Str
     val boldPartStart = shownLineText.length
     shownLineText.append(lineText)
     if (isBold) shownLineText.setSpan(StyleSpan(Typeface.BOLD), boldPartStart, shownLineText.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+}
+
+// TODO: Validate
+/**
+ * Return the icon of the website whose differing values are put in parentheses, or null when there is none or the
+ * source's favicon has not loaded yet.
+ */
+internal fun differingOtherWebsiteIcon(
+    differingOtherWebsite: EpisodeTitleWebsite?,
+    sourceFaviconUrl: String?,
+    imageLoader: ImageLoader,
+): Drawable? = when (differingOtherWebsite) {
+    EpisodeTitleWebsite.TMDB -> TmdbLogoDrawable()
+    EpisodeTitleWebsite.SOURCE -> imageLoader.cachedBitmap(sourceFaviconUrl)?.let(::SourceFaviconDrawable)
+    null -> null
 }

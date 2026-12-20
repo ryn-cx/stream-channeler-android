@@ -26,9 +26,7 @@ import com.streamchanneler.app.data.shownDurationOf
 import com.streamchanneler.app.data.formatNumberWithoutTrailingZero
 import com.streamchanneler.app.ui.common.AutoScrollingTextLine
 import com.streamchanneler.app.ui.common.ImageLoader
-import com.streamchanneler.app.ui.common.SourceFaviconDrawable
 import com.streamchanneler.app.ui.common.SourceFaviconImageView
-import com.streamchanneler.app.ui.common.TmdbLogoDrawable
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.dpFloat
@@ -169,10 +167,7 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
         val detailTitleLines = detailTitleLinesOf(video, episodeTitleChoice)
         showVideoTitleLines(video, detailTitleLines)
         val shownVideoDetails = shownGuideDetails
-        val linesShowSourceFavicon = detailTitleLines.differingOtherWebsite == EpisodeTitleWebsite.SOURCE &&
-            (listOfNotNull(detailTitleLines.titleNameLine) + detailTitleLines.seasonAndEpisodeLines)
-                .any { it.differingOtherWebsiteLine != null }
-        if (linesShowSourceFavicon && imageLoader.cachedBitmap(video.faviconUrl) == null) {
+        if (detailTitleLines.showsSourceFavicon && imageLoader.cachedBitmap(video.faviconUrl) == null) {
             // The lines are shown without the favicon until it loads, and are then shown again with it.
             imageLoader.loadBitmap(video.faviconUrl) {
                 if (shownGuideDetails == shownVideoDetails) showVideoTitleLines(video, detailTitleLines)
@@ -219,12 +214,8 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
      * Return the icon of the website whose differing values the shown lines put in parentheses, or null when there
      * is none or the source's favicon has not loaded yet.
      */
-    private fun differingOtherWebsiteIcon(): Drawable? = when (shownDifferingOtherWebsite) {
-        EpisodeTitleWebsite.TMDB -> TmdbLogoDrawable()
-        EpisodeTitleWebsite.SOURCE ->
-            imageLoader.cachedBitmap(shownSourceFaviconUrl)?.let(::SourceFaviconDrawable)
-        null -> null
-    }
+    private fun differingOtherWebsiteIcon(): Drawable? =
+        differingOtherWebsiteIcon(shownDifferingOtherWebsite, shownSourceFaviconUrl, imageLoader)
 
     // TODO: Validate
     /**

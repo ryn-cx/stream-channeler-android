@@ -85,7 +85,13 @@ data class EpisodeDetailTitleLines(
     val seasonAndEpisodeLines: List<EpisodeTitleLine>,
     /** The website whose differing values are shown in parentheses, or null when the lines show none. */
     val differingOtherWebsite: EpisodeTitleWebsite?,
-)
+) {
+    // TODO: Validate
+    /** Whether the lines show the source's favicon in front of a differing value in parentheses. */
+    val showsSourceFavicon: Boolean
+        get() = differingOtherWebsite == EpisodeTitleWebsite.SOURCE &&
+            (listOfNotNull(titleNameLine) + seasonAndEpisodeLines).any { it.differingOtherWebsiteLine != null }
+}
 
 // TODO: Validate
 /**
