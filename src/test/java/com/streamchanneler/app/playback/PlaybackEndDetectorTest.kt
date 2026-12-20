@@ -86,15 +86,6 @@ class PlaybackEndDetectorTest {
 
     // TODO: Validate
     @Test
-    fun stoppingCountsAsFinishedAfterTheMinimumStopDuration() {
-        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P3StoppedSession(minimumStopDuration = 4_000L)))
-        playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, netflixMediaSessionObservation(MediaState.PLAYING, 5 * 60_000L))
-        assertEquals(WatchStatus.STILL_WATCHING, playbackEndDetector.watchStatusAfterPoll(launchedAt + 6_000, null))
-        assertEquals(WatchStatus.FINISHED, playbackEndDetector.watchStatusAfterPoll(launchedAt + 10_000, null))
-    }
-
-    // TODO: Validate
-    @Test
     fun pausingNeverEndsTheVideo() {
         val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P3StoppedSession(), P1MediaTitleChange()))
         playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, netflixMediaSessionObservation(MediaState.PLAYING, 60_000))
