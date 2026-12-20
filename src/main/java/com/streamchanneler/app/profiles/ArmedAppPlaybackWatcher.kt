@@ -17,9 +17,7 @@ class ArmedAppPlaybackWatcher(
     // TODO: Validate
     private val mainHandler = Handler(Looper.getMainLooper())
     // TODO: Validate
-    private var watchedPackageName: String? = null
-    // TODO: Validate
-    private var watchedAppPlaybackStartConfirmationTime = 0L
+    private var watchedStreamingApp: StreamingApp? = null
     // TODO: Validate
     private var watchedPackageMediaControllers: List<MediaController> = emptyList()
     // TODO: Validate
@@ -47,13 +45,11 @@ class ArmedAppPlaybackWatcher(
 
     // TODO: Validate
     fun start(armedStreamingApp: StreamingApp) {
-        val armedPackageName = armedStreamingApp.packageName
         mainHandler.post {
             stopWatching()
             val activeMediaControllers =
                 mediaSessions.startListeningToActiveSessions(activeSessionsChangedListener, mainHandler) ?: return@post
-            watchedPackageName = armedPackageName
-            watchedAppPlaybackStartConfirmationTime = armedStreamingApp.playbackStartConfirmationTime
+            watchedStreamingApp = armedStreamingApp
             watchMediaControllersOfWatchedPackage(activeMediaControllers)
         }
     }
@@ -65,8 +61,8 @@ class ArmedAppPlaybackWatcher(
 
     // TODO: Validate
     private fun stopWatching() {
-        if (watchedPackageName == null) return
-        watchedPackageName = null
+        if (watchedStreamingApp == null) return
+        watchedStreamingApp = null
         mainHandler.removeCallbacks(confirmPlaybackRunnable)
         isPlaybackConfirmationScheduled = false
         mediaSessions.stopListeningToActiveSessions(activeSessionsChangedListener)
@@ -76,7 +72,7 @@ class ArmedAppPlaybackWatcher(
 
     // TODO: Validate
     private fun watchMediaControllersOfWatchedPackage(activeMediaControllers: List<MediaController>) {
-        val packageNameBeingWatched = watchedPackageName ?: return
+        val packageNameBeingWatched = watchedStreamingApp?.packageName ?: return
         watchedPackageMediaControllers.forEach { it.unregisterCallback(watchedPackagePlaybackStateCallback) }
         watchedPackageMediaControllers = activeMediaControllers.filter { it.packageName == packageNameBeingWatched }
         watchedPackageMediaControllers.forEach { it.registerCallback(watchedPackagePlaybackStateCallback, mainHandler) }
@@ -89,14 +85,15 @@ class ArmedAppPlaybackWatcher(
 
     // TODO: Validate
     private fun schedulePlaybackConfirmation() {
+        val playbackStartConfirmationTime = watchedStreamingApp?.playbackStartConfirmationTime ?: return
         if (isPlaybackConfirmationScheduled) return
         isPlaybackConfirmationScheduled = true
-        mainHandler.postDelayed(confirmPlaybackRunnable, watchedAppPlaybackStartConfirmationTime)
+        mainHandler.postDelayed(confirmPlaybackRunnable, playbackStartConfirmationTime)
     }
 
     // TODO: Validate
     private fun reportPlaybackStarted() {
-        val playingPackageName = watchedPackageName ?: return
+        val playingPackageName = watchedStreamingApp?.packageName ?: return
         stopWatching()
         onArmedAppPlaybackStarted(playingPackageName)
     }
