@@ -16,6 +16,7 @@ import com.streamchanneler.app.screenautomation.ScreenTaps
 import com.streamchanneler.app.screenautomation.ScreenTextReader
 import com.streamchanneler.app.screenautomation.TextScreenSignature
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 // TODO: Validate
 class RemoteButtonProfilePicker(
@@ -186,7 +187,7 @@ class RemoteButtonProfilePicker(
             Log.i(PROFILE_PICKER_TAG, "Pressing Select on the highlighted $streamingSiteName profile")
             listOf(KeyEvent.KEYCODE_DPAD_CENTER)
         }
-        return RemoteButtons.press(profileChoiceKeyCodes, DELAY_BETWEEN_PROFILE_MOVES)
+        return RemoteButtons.press(profileChoiceKeyCodes, DELAY_BETWEEN_REMOTE_BUTTON_PRESSES)
     }
 
     // TODO: Validate
@@ -207,18 +208,18 @@ class RemoteButtonProfilePicker(
         val pinEntry = armedSession.armedStreamingApp.pinEntry as? P3RemoteButtonPinEntry ?: return
         showStep(armedSession, "Entering the PIN")
         armedSession.markPinEntered()
-        RemoteButtons.pressPinKeys(pinEntryKeyCodes(pinEntry, profilePin))
+        RemoteButtons.press(pinEntryKeyCodes(pinEntry, profilePin), DELAY_BETWEEN_REMOTE_BUTTON_PRESSES)
     }
 
     // TODO: Validate
     private fun waitUntilOrSkipped(armedSession: ProfilePickerSession, waitStep: String, waitEndsAt: Long): Boolean {
-        armedSession.isWaitSkipRequested = false
-        armedSession.skipCurrentWait = { armedSession.isWaitSkipRequested = true }
+        val isWaitSkipRequested = AtomicBoolean(false)
+        armedSession.skipCurrentWait = { isWaitSkipRequested.set(true) }
         try {
             showStep(armedSession, waitStep)
             while (armedSession.isArmed) {
                 val timeUntilWaitEnds = waitEndsAt - SystemClock.elapsedRealtime()
-                if (timeUntilWaitEnds <= 0 || armedSession.isWaitSkipRequested) return true
+                if (timeUntilWaitEnds <= 0 || isWaitSkipRequested.get()) return true
                 Thread.sleep(timeUntilWaitEnds.coerceAtMost(SKIPPABLE_WAIT_CHECK_INTERVAL))
             }
             return false
@@ -229,9 +230,8 @@ class RemoteButtonProfilePicker(
 
     // TODO: Validate
     private fun pinEntryKeyCodes(pinEntry: P3RemoteButtonPinEntry, profilePin: String): List<Int> {
-        val pinKeypad = pinEntry.pinKeypad
-        return if (pinKeypad != null && (RemoteButtons.pressesDpadWithoutShizuku || !pinEntry.typesPinWithNumberKeys)) {
-            pinKeypad.dpadKeyCodesTypingPin(profilePin)
+        return if (RemoteButtons.pressesDpadWithoutShizuku || !pinEntry.typesPinWithNumberKeys) {
+            pinEntry.pinKeypad.dpadKeyCodesTypingPin(profilePin)
         } else {
             profilePin.map { pinDigit -> KeyEvent.KEYCODE_0 + pinDigit.digitToInt() }
         }
@@ -272,6 +272,6 @@ class RemoteButtonProfilePicker(
         const val PROFILE_TAP_CHECK_DELAY = 3_000L
 
         // TODO: Validate
-        const val DELAY_BETWEEN_PROFILE_MOVES = 250L
+        const val DELAY_BETWEEN_REMOTE_BUTTON_PRESSES = 250L
     }
 }

@@ -69,13 +69,9 @@ data class P2RemoteButtonProfileScreen(
 // TODO: Validate
 data class P3RemoteButtonPinEntry(
     val pinScreenSignature: TextScreenSignature? = null,
-    val pinKeypad: PinKeypad? = null,
+    val pinKeypad: PinKeypad,
     val typesPinWithNumberKeys: Boolean = false,
-) : StreamingPinEntry {
-    init {
-        require(pinKeypad != null || typesPinWithNumberKeys) { "A PIN entry needs a pinKeypad or typesPinWithNumberKeys" }
-    }
-}
+) : StreamingPinEntry
 
 // TODO: Validate
 class ProfileList(private val direction: ProfileListDirection) {

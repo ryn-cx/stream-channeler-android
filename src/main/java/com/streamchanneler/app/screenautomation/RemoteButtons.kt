@@ -24,9 +24,6 @@ object RemoteButtons {
     private const val PERMISSION_REQUEST_CODE = 4721
 
     // TODO: Validate
-    private const val DELAY_BETWEEN_PIN_PRESSES = 250L
-
-    // TODO: Validate
     private const val MIN_DELAY_BETWEEN_ACCESSIBILITY_PRESSES = 150L
 
     // TODO: Validate
@@ -72,9 +69,6 @@ object RemoteButtons {
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
         Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
     }
-
-    // TODO: Validate
-    fun pressPinKeys(pinKeyCodes: List<Int>): Boolean = press(pinKeyCodes, DELAY_BETWEEN_PIN_PRESSES)
 
     // TODO: Validate
     fun press(keyCodes: List<Int>, delayBetweenPresses: Long): Boolean =

@@ -67,10 +67,6 @@ class ProfilePickerSession(
         get() = skipCurrentWait != null
 
     // TODO: Validate
-    @Volatile
-    var isWaitSkipRequested = false
-
-    // TODO: Validate
     val isPressingRemoteButtons = AtomicBoolean(false)
 
     // TODO: Validate
