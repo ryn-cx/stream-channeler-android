@@ -63,6 +63,17 @@ class StatusMessageOverlay(private val accessibilityService: AccessibilityServic
     // TODO: Validate
     private fun addStatusMessageView(statusMessage: String) {
         val statusMessageView = accessibilityService.overlayMessageView(statusMessage)
+        val statusMessageMargin = accessibilityService.dp(24)
+        val displayMetrics = accessibilityService.resources.displayMetrics
+        // The message is kept inside SCREEN_REGION, so it never covers the text that a streaming app's screen is
+        // recognised by. A message that does not fit wraps onto more lines, and a message taller than the region is
+        // cut off at the bottom.
+        statusMessageView.maxWidth =
+            (SCREEN_REGION.right + 1 - SCREEN_REGION.left) * displayMetrics.widthPixels / REFERENCE_SCREEN_WIDTH -
+                statusMessageMargin
+        statusMessageView.maxHeight =
+            (SCREEN_REGION.bottom + 1 - SCREEN_REGION.top) * displayMetrics.heightPixels / REFERENCE_SCREEN_HEIGHT -
+                statusMessageMargin
         val statusMessageLayoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -71,8 +82,8 @@ class StatusMessageOverlay(private val accessibilityService: AccessibilityServic
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.END
-            x = accessibilityService.dp(24)
-            y = accessibilityService.dp(24)
+            x = statusMessageMargin
+            y = statusMessageMargin
         }
         windowManager.addView(statusMessageView, statusMessageLayoutParams)
         shownStatusMessageView = statusMessageView
@@ -86,8 +97,15 @@ class StatusMessageOverlay(private val accessibilityService: AccessibilityServic
     }
 
     // TODO: Validate
-    private companion object {
+    companion object {
         // TODO: Validate
-        const val TAG = "StatusMessageOverlay"
+        private const val TAG = "StatusMessageOverlay"
+
+        // TODO: Validate
+        /**
+         * The part of a 1920 by 1080 screen that the message is shown in. No streaming app's profile or PIN screen
+         * is recognised by text in this part of the screen, and StatusMessageOverlayRegionTest checks that.
+         */
+        val SCREEN_REGION = ScreenRegion(1200, 760, 1919, 1079)
     }
 }
