@@ -4,6 +4,7 @@ import android.net.Uri
 import android.view.KeyEvent
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
+import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.profiles.PinKeypad
 import com.streamchanneler.app.profiles.P3RemoteButtonPinEntry
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
@@ -30,7 +31,10 @@ val peacockSite = StreamingSite(
             appLink = ::deeplink,
             playbackEndRules = {
                 listOf(
+                    // If watch credits is not clicked the next episodes will automatically play. 
                     P1MediaTitleChange(),
+                    // If watch credits is clicked nothing will automatically play .
+                    P3StoppedSession(),
                 )
             },
             skipIntroButton = ScreenshotButton("SKIP INTRO"),
