@@ -63,9 +63,9 @@ class AccessibilityClickedProfilePicker(
         if (!waitsForPinScreen) reopenLinkAfterDelay(armedSession)
         resumeDetectionAfterClick(armedSession) {
             if (waitsForPinScreen) {
-                pollWindowWhileWaitingUntil(armedSession, profileScreen, PIN_SCREEN_POLL_INTERVAL) { armedSession.hasEnteredPin }
+                pollWindowWhileWaitingUntil(armedSession, profileScreen) { armedSession.hasEnteredPin }
             } else if (profileScreen.playButtonOnScreen != null) {
-                pollWindowWhileWaitingUntil(armedSession, profileScreen, PLAY_BUTTON_POLL_INTERVAL) {
+                pollWindowWhileWaitingUntil(armedSession, profileScreen) {
                     armedSession.hasClickedPlayButton
                 }
             }
@@ -92,7 +92,6 @@ class AccessibilityClickedProfilePicker(
     private fun pollWindowWhileWaitingUntil(
         armedSession: ProfilePickerSession,
         profileScreen: P1AccessibilityClickedProfileScreen,
-        pollInterval: Long,
         hasFinishedWaiting: () -> Boolean,
     ) {
         if (!armedSession.detectsScreensAndPlayback || hasFinishedWaiting()) {
@@ -102,8 +101,8 @@ class AccessibilityClickedProfilePicker(
         armedSession.isWindowPolled = true
         detectProfileOrPinScreen(armedSession, profileScreen)
         mainHandler.postDelayed(
-            { pollWindowWhileWaitingUntil(armedSession, profileScreen, pollInterval, hasFinishedWaiting) },
-            pollInterval,
+            { pollWindowWhileWaitingUntil(armedSession, profileScreen, hasFinishedWaiting) },
+            WINDOW_POLL_INTERVAL,
         )
     }
 
@@ -264,9 +263,6 @@ class AccessibilityClickedProfilePicker(
         const val DETECTION_PAUSE_AFTER_CLICK = 2_000L
 
         // TODO: Validate
-        const val PIN_SCREEN_POLL_INTERVAL = 100L
-
-        // TODO: Validate
-        const val PLAY_BUTTON_POLL_INTERVAL = 100L
+        const val WINDOW_POLL_INTERVAL = 100L
     }
 }
