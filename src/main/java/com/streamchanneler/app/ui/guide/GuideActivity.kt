@@ -691,18 +691,13 @@ class GuideActivity :
         val findShowMenuItems = listOf(
             ActionMenuItem("Find All Channels with $showName") { showChannelsWithShow(video.titleId, showName) },
         )
-        val nextEpisodeMenuItems =
-            if (app.guideRepository.mayFindNextVideoOfSameShow(channel.id, video.episodeId)) {
-                listOf(
-                    ActionMenuItem("Queue Next Episode") {
-                        app.guideRepository.moveNextVideoOfSameShowUp(channel.id, video.episodeId) {
-                            showStatusMessage("Couldn't find the next episode of $showName")
-                        }
-                    },
-                )
-            } else {
-                emptyList()
-            }
+        val nextEpisodeMenuItems = listOfNotNull(
+            ActionMenuItem("Queue Next Episode") {
+                app.guideRepository.moveNextVideoOfSameShowUp(channel.id, video.episodeId) {
+                    showStatusMessage("Couldn't find the next episode of $showName")
+                }
+            }.takeIf { app.guideRepository.mayFindNextVideoOfSameShow(channel.id, video.episodeId) },
+        )
         val testBumperMenuItem = ActionMenuItem("Test Bumper") { previewUpNextBumper(channel, video) }
         showActionMenu(
             listOfNotNull(
@@ -762,28 +757,20 @@ class GuideActivity :
         val guideRepository = app.guideRepository
         val channelId = guideRow.channel.id
         val channelIds = listOf(channelId)
-        val browseChannelMenuItem = ActionMenuItem("Browse Channel") { openChannelBrowse(guideRow.channel) }
-        if (!app.localAppStorage.isSignedIn) {
-            showActionMenu(
-                guideRow.channel.displayName,
-                listOf(
-                    browseChannelMenuItem,
-                    ActionMenuItem("Shuffle Episodes") { guideRepository.resortChannels(channelIds) },
-                ),
+        val channelMenuItems = buildList {
+            add(ActionMenuItem("Browse Channel") { openChannelBrowse(guideRow.channel) })
+            add(ActionMenuItem("Shuffle Episodes") { guideRepository.resortChannels(channelIds) })
+            if (!app.localAppStorage.isSignedIn) return@buildList
+            add(ActionMenuItem("Refresh Episodes") { guideRepository.checkChannelsForNewEpisodes(channelIds) })
+            add(
+                ActionMenuItem(if (guideRow.isFavorite) "Remove from Favorites" else "Add to Favorites") {
+                    showErrorPopupIfGuideActionFails {
+                        guideRepository.setChannelFavorite(channelId, shouldBeFavorite = !guideRow.isFavorite)
+                    }
+                },
             )
-            return
+            add(ActionMenuItem("My Settings for This Channel") { showChannelSettings(guideRow.channel) })
         }
-        val channelMenuItems = listOf(
-            browseChannelMenuItem,
-            ActionMenuItem("Shuffle Episodes") { guideRepository.resortChannels(channelIds) },
-            ActionMenuItem("Refresh Episodes") { guideRepository.checkChannelsForNewEpisodes(channelIds) },
-            ActionMenuItem(if (guideRow.isFavorite) "Remove from Favorites" else "Add to Favorites") {
-                showErrorPopupIfGuideActionFails {
-                    guideRepository.setChannelFavorite(channelId, shouldBeFavorite = !guideRow.isFavorite)
-                }
-            },
-            ActionMenuItem("My Settings for This Channel") { showChannelSettings(guideRow.channel) },
-        )
         showActionMenu(guideRow.channel.displayName, channelMenuItems)
     }
 
