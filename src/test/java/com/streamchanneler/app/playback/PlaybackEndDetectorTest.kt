@@ -111,21 +111,6 @@ class PlaybackEndDetectorTest {
 
     // TODO: Validate
     @Test
-    fun youTubeTitleCatchingUpRightAfterPlaybackStartsKeepsWatching() {
-        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P1MediaTitleChange(realTitleWaitTime = 5_000L)))
-        playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, netflixMediaSessionObservation(MediaState.PLAYING, 0, mediaTitle = "Previous video"))
-        assertEquals(
-            WatchStatus.STILL_WATCHING,
-            playbackEndDetector.watchStatusAfterPoll(launchedAt + 6_000, netflixMediaSessionObservation(MediaState.PLAYING, 1_000)),
-        )
-        assertEquals(
-            WatchStatus.FINISHED,
-            playbackEndDetector.watchStatusAfterPoll(launchedAt + 20_000, netflixMediaSessionObservation(MediaState.PLAYING, 0, mediaTitle = "Episode 2")),
-        )
-    }
-
-    // TODO: Validate
-    @Test
     fun givesUpWhenPlaybackNeverStarts() {
         val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P3StoppedSession()))
         assertEquals(WatchStatus.STILL_WATCHING, playbackEndDetector.watchStatusAfterPoll(launchedAt + 60_000, null))

@@ -17,7 +17,7 @@ val youTubeSite = StreamingSite(
             playbackEndRules = {
                 listOf(
                     // YouTube is slow to update the title for some reason so it needs a small wait.
-                    P1MediaTitleChange(realTitleWaitTime = 5_000L),
+                    P1MediaTitleChange(),
                 )
             },
             profileScreen = P2RemoteButtonProfileScreen(
