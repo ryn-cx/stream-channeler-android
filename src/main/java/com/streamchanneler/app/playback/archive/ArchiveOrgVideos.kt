@@ -32,7 +32,7 @@ object ArchiveOrgVideos {
     private val MP4_FORMATS_BEST_FIRST = listOf("h.264 HD", "h.264", "h.264 IA", "MPEG4", "512Kb MPEG4")
 
     // TODO: Validate
-    fun archiveVideoLinkOfGuideVideo(video: GuideVideo): ArchiveVideoLink? = video.url?.let(::videoLinkFromUrl)
+    fun archiveVideoLinkOfGuideVideo(video: GuideVideo): ArchiveVideoLink? = videoLinkFromUrl(video.url)
 
     // TODO: Validate
     fun videoLinkFromUrl(videoUrl: String): ArchiveVideoLink? {

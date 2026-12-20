@@ -40,7 +40,7 @@ object StreamingAppLauncher {
         val installedStreamingApp = streamingSite.apps.firstOrNull { it.isInstalled(context.packageManager) }
             ?: return playVideoResult.Failed("Install ${streamingSite.pluginKey} to play this video.")
 
-        return playVideoInApp(context, installedStreamingApp, video, Uri.parse(video.url))
+        return playVideoInApp(context, installedStreamingApp, video)
             ?:playVideoResult.Failed("${streamingSite.pluginKey} could not open this video.")
     }
 
@@ -49,7 +49,6 @@ object StreamingAppLauncher {
         context: Context,
         installedStreamingApp: StreamingApp,
         video: GuideVideo,
-        videoWebUri: Uri,
     ): playVideoResult.Launched? {
         val videoAppLink = installedStreamingApp.appLink(video)
         val isAppLinkIntentUrl = videoAppLink?.startsWith("intent:") == true
@@ -58,7 +57,7 @@ object StreamingAppLauncher {
                 return playVideoResult.Launched(launchedPackageName, installedStreamingApp)
             }
         }
-        val videoUri = videoAppLink?.takeUnless { isAppLinkIntentUrl }?.let(Uri::parse) ?: videoWebUri
+        val videoUri = videoAppLink?.takeUnless { isAppLinkIntentUrl }?.let(Uri::parse) ?: Uri.parse(video.url)
         val installedPackageName = installedStreamingApp.packageName
         val appIntent = viewIntent(videoUri, installedStreamingApp).setPackage(installedPackageName)
         if (installedStreamingApp.isClosedBeforeOpeningLinks) {
@@ -100,15 +99,8 @@ object StreamingAppLauncher {
     }
 
     // TODO: Validate
-    private fun viewIntent(videoUri: Uri, streamingApp: StreamingApp?): Intent =
+    private fun viewIntent(videoUri: Uri, streamingApp: StreamingApp): Intent =
         Intent(Intent.ACTION_VIEW, videoUri)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .apply {
-                streamingApp?.launchExtras?.forEach { (extraName, extraValue) ->
-                    putExtra(
-                        extraName,
-                        extraValue
-                    )
-                }
-            }
+            .apply { streamingApp.launchExtras.forEach { (extraName, extraValue) -> putExtra(extraName, extraValue) } }
 }
