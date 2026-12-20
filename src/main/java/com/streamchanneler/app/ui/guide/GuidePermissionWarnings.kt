@@ -11,8 +11,8 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import com.streamchanneler.app.playback.ForegroundReturner
 import com.streamchanneler.app.playback.OverlayTestResult
-import com.streamchanneler.app.playback.PlaybackMonitor
 import com.streamchanneler.app.streamChannelerApp
+import com.streamchanneler.app.ui.common.AppPermission
 import com.streamchanneler.app.ui.common.PermissionState
 import com.streamchanneler.app.ui.common.currentPermissionStates
 
@@ -30,20 +30,19 @@ internal class GuidePermissionWarnings(
 
     // TODO: Validate
     fun renderPermissionWarnings() {
+        val permissionStates = currentPermissionStates(activity, ForegroundReturner.lastOverlayTestResult)
         val permissionWarnings = buildList {
-            if (!PlaybackMonitor.hasNotificationListenerAccess(activity)) {
+            if (permissionStates[AppPermission.END_DETECTION] == PermissionState.TURNED_OFF) {
                 add("Video ends can't be detected until notification access is allowed in Settings.")
             }
-            if (!ForegroundReturner.canReturnFromBackground(activity)) {
-                add("Allow \"Display over other apps\" in Settings so the guide can come back when a video ends.")
-            }
-            if (ForegroundReturner.lastOverlayTestResult is OverlayTestResult.Broken &&
-                ForegroundReturner.canReturnFromBackground(activity)
-            ) {
-                add(
+            when (permissionStates[AppPermission.RETURN_TO_GUIDE]) {
+                PermissionState.TURNED_OFF ->
+                    add("Allow \"Display over other apps\" in Settings so the guide can come back when a video ends.")
+                PermissionState.ALLOWED_BUT_NOT_WORKING -> add(
                     "\"Display over other apps\" is allowed but not working, so the guide can't come back when a " +
                         "video ends. Turn it off and on again in Settings.",
                 )
+                else -> Unit
             }
         }
         permissionWarningText.text = permissionWarnings.joinToString("\n")
