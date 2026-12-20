@@ -63,11 +63,9 @@ class ChannelSearchAndShowFilter {
         showFilterChannelList?.isDiscarded = true
         showFilterTitleId = titleId
         showFilterName = showName
-        val newShowFilterChannelList = PagedChannelList(
+        return PagedChannelList(
             searchedGuideScopes.map { guideScope -> ChannelListQuery(guideScope, titleId = titleId) },
-        )
-        showFilterChannelList = newShowFilterChannelList
-        return newShowFilterChannelList
+        ).also { showFilterChannelList = it }
     }
 
     // TODO: Validate

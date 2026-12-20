@@ -332,7 +332,7 @@ class GuideRepository(
         val firstPageResult = runCatching {
             withContext(Dispatchers.IO) {
                 api.fetchChannelList(
-                    guideScope,
+                    ChannelListQuery(guideScope),
                     offset = 0,
                     limit = CHANNEL_PAGE_SIZE,
                     channelOrderSeed = sentOrderSeeds?.channelOrderSeed,
@@ -418,12 +418,10 @@ class GuideRepository(
                         val channelListQuery = channelList.queries[queryIndex]
                         val pageListItems = withContext(Dispatchers.IO) {
                             api.fetchChannelList(
-                                channelListQuery.scope,
+                                channelListQuery,
                                 offset = pageIndex * CHANNEL_PAGE_SIZE,
                                 limit = CHANNEL_PAGE_SIZE,
                                 channelOrderSeed = sentOrderSeeds?.channelOrderSeed,
-                                filterOptions = channelListQuery.filterOptions,
-                                titleId = channelListQuery.titleId,
                             )
                         }
                         if (pageListItems.size < CHANNEL_PAGE_SIZE) {
@@ -753,69 +751,54 @@ class GuideRepository(
         episodeId: String,
         completed: Boolean,
         channelId: String,
-    ): String? = runOutlivingCaller {
-        val createdWatchId = try {
-            withContext(backgroundWriteDispatcher) { api.markEpisodeWatched(episodeId, completed, channelId) }
-        } catch (createWatchError: Exception) {
-            val attemptedWatchStatus = if (completed) "completed" else "started"
-            return@runOutlivingCaller "Couldn't mark the episode $attemptedWatchStatus: ${createWatchError.message}"
-        }
+    ): String? = writeInBackgroundThenUpdateGuide(
+        failedWriteDescription = "mark the episode ${if (completed) "completed" else "started"}",
+        backgroundWrite = { api.markEpisodeWatched(episodeId, completed, channelId) },
+    ) { createdWatchId ->
         localAppStorage.rememberWatchedEpisode(episodeId)
         updateVideoInEveryChannel(episodeId) {
             it.copy(watched = true, watchCompleted = completed, watchId = createdWatchId)
         }
-        null
     }
 
     // TODO: Validate
-    suspend fun completeStartedVideo(startedVideo: GuideVideo, channelId: String): String? = runOutlivingCaller {
-        val completedWatchId = try {
-            withContext(backgroundWriteDispatcher) {
-                val incompleteWatchId = startedVideo.watchId ?: api.fetchIncompleteWatchId(startedVideo.episodeId)
-                if (incompleteWatchId == null) {
-                    api.markEpisodeWatched(startedVideo.episodeId, completed = true, channelId)
-                } else {
-                    api.completeWatch(incompleteWatchId)
-                    incompleteWatchId
-                }
+    suspend fun completeStartedVideo(startedVideo: GuideVideo, channelId: String): String? = writeInBackgroundThenUpdateGuide(
+        failedWriteDescription = "mark the episode completed",
+        backgroundWrite = {
+            val incompleteWatchId = startedVideo.watchId ?: api.fetchIncompleteWatchId(startedVideo.episodeId)
+            if (incompleteWatchId == null) {
+                api.markEpisodeWatched(startedVideo.episodeId, completed = true, channelId)
+            } else {
+                api.completeWatch(incompleteWatchId)
+                incompleteWatchId
             }
-        } catch (completeWatchError: Exception) {
-            return@runOutlivingCaller "Couldn't mark the episode completed: ${completeWatchError.message}"
-        }
+        },
+    ) { completedWatchId ->
         updateVideoInEveryChannel(startedVideo.episodeId) {
             it.copy(watched = true, watchCompleted = true, watchId = completedWatchId)
         }
-        null
     }
 
     // TODO: Validate
-    suspend fun deleteStartedVideoWatch(startedVideo: GuideVideo): String? = runOutlivingCaller {
-        try {
-            withContext(backgroundWriteDispatcher) {
-                val incompleteWatchId = startedVideo.watchId ?: api.fetchIncompleteWatchId(startedVideo.episodeId)
-                if (incompleteWatchId != null) api.deleteWatch(incompleteWatchId)
-            }
-        } catch (deleteWatchError: Exception) {
-            return@runOutlivingCaller "Couldn't delete the watch: ${deleteWatchError.message}"
-        }
+    suspend fun deleteStartedVideoWatch(startedVideo: GuideVideo): String? = writeInBackgroundThenUpdateGuide(
+        failedWriteDescription = "delete the watch",
+        backgroundWrite = {
+            val incompleteWatchId = startedVideo.watchId ?: api.fetchIncompleteWatchId(startedVideo.episodeId)
+            if (incompleteWatchId != null) api.deleteWatch(incompleteWatchId)
+        },
+    ) {
         localAppStorage.forgetWatchedEpisode(startedVideo.episodeId)
         updateVideoInEveryChannel(startedVideo.episodeId) {
             it.copy(watched = false, watchCompleted = false, watchId = null)
         }
-        null
     }
 
 
     // TODO: Validate
-    suspend fun setChannelFavorite(channelId: String, shouldBeFavorite: Boolean): String? = runOutlivingCaller {
-        try {
-            withContext(backgroundWriteDispatcher) {
-                if (shouldBeFavorite) api.favoriteChannel(channelId) else api.unfavoriteChannel(channelId)
-            }
-        } catch (favoriteChangeError: Exception) {
-            val failedFavoriteChange = if (shouldBeFavorite) "add the channel to" else "remove the channel from"
-            return@runOutlivingCaller "Couldn't $failedFavoriteChange your favorites: ${favoriteChangeError.message}"
-        }
+    suspend fun setChannelFavorite(channelId: String, shouldBeFavorite: Boolean): String? = writeInBackgroundThenUpdateGuide(
+        failedWriteDescription = "${if (shouldBeFavorite) "add the channel to" else "remove the channel from"} your favorites",
+        backgroundWrite = { if (shouldBeFavorite) api.favoriteChannel(channelId) else api.unfavoriteChannel(channelId) },
+    ) {
         favoriteChannelIds =
             if (shouldBeFavorite) favoriteChannelIds + channelId else favoriteChannelIds - channelId
         guideScopeToChannelList[GuideScope.FAVORITES]?.channelIds?.let { favoriteListChannelIds ->
@@ -823,6 +806,24 @@ class GuideRepository(
         }
         scheduleGuideCacheSave()
         notifyListeners()
+    }
+
+    // TODO: Validate
+    /**
+     * Runs [backgroundWrite] on the background write dispatcher, then passes its result to [updateGuide]. Returns the
+     * message to show when the write fails, or null when it succeeds.
+     */
+    private suspend fun <T> writeInBackgroundThenUpdateGuide(
+        failedWriteDescription: String,
+        backgroundWrite: () -> T,
+        updateGuide: (T) -> Unit,
+    ): String? = runOutlivingCaller {
+        val backgroundWriteResult = try {
+            withContext(backgroundWriteDispatcher) { backgroundWrite() }
+        } catch (backgroundWriteError: Exception) {
+            return@runOutlivingCaller "Couldn't $failedWriteDescription: ${backgroundWriteError.message}"
+        }
+        updateGuide(backgroundWriteResult)
         null
     }
 

@@ -105,17 +105,8 @@ class StreamChannelerApi(
             .put("profile_name", profileName ?: JSONObject.NULL)
             .put("profile_number", profileNumber ?: JSONObject.NULL)
             .put("pin", profilePin ?: JSONObject.NULL)
-        val updatedPreferencesJson = JSONObject(
-            sendApiRequest(
-                method = "PUT",
-                url = apiUrl("/users/me/preferences"),
-                authorization = AuthorizationMode.REQUIRED,
-                body = JSONObject()
-                    .put("plugin_key_to_profile", JSONObject().put(pluginKey, pluginProfileJson))
-                    .toString(),
-            ),
-        )
-        return updatedPreferencesJson.getJSONObject("user").getJSONObject("plugin_key_to_profile")
+        return updateAccountPreferences(JSONObject().put("plugin_key_to_profile", JSONObject().put(pluginKey, pluginProfileJson)))
+            .getJSONObject("plugin_key_to_profile")
     }
 
     // TODO: Validate
@@ -124,15 +115,7 @@ class StreamChannelerApi(
         val duplicateEpisodeSettingsJson = JSONObject()
         showsPotentialDuplicateEpisodes?.let { duplicateEpisodeSettingsJson.put("shows_potential_duplicate_episodes", it) }
         subDubChoice?.let { duplicateEpisodeSettingsJson.put("sub_dub_choice", it.apiValue) }
-        val updatedPreferencesJson = JSONObject(
-            sendApiRequest(
-                method = "PUT",
-                url = apiUrl("/users/me/preferences"),
-                authorization = AuthorizationMode.REQUIRED,
-                body = duplicateEpisodeSettingsJson.toString(),
-            ),
-        )
-        return updatedPreferencesJson.getJSONObject("user")
+        return updateAccountPreferences(duplicateEpisodeSettingsJson)
     }
 
     // TODO: Validate
@@ -159,13 +142,20 @@ class StreamChannelerApi(
 
     // TODO: Validate
     fun updateAccountSourcePreferences(sourcePreferencesJson: JSONArray) {
-        sendApiRequest(
-            method = "PUT",
-            url = apiUrl("/users/me/preferences"),
-            authorization = AuthorizationMode.REQUIRED,
-            body = JSONObject().put("source_preferences", sourcePreferencesJson).toString(),
-        )
+        updateAccountPreferences(JSONObject().put("source_preferences", sourcePreferencesJson))
     }
+
+    // TODO: Validate
+    /** Saves [changedPreferencesJson] to the account and returns the updated user. */
+    private fun updateAccountPreferences(changedPreferencesJson: JSONObject): JSONObject =
+        JSONObject(
+            sendApiRequest(
+                method = "PUT",
+                url = apiUrl("/users/me/preferences"),
+                authorization = AuthorizationMode.REQUIRED,
+                body = changedPreferencesJson.toString(),
+            ),
+        ).getJSONObject("user")
 
     // TODO: Validate
     fun runAutomaticRefresh(): AutomaticRefreshResult {
@@ -190,14 +180,13 @@ class StreamChannelerApi(
 
     // TODO: Validate
     fun fetchChannelList(
-        scope: GuideScope,
+        channelListQuery: ChannelListQuery,
         offset: Int,
         limit: Int,
         channelOrderSeed: Int?,
-        filterOptions: JSONArray = JSONArray(),
-        titleId: String? = null,
         runsAutomaticRefresh: Boolean = false,
     ): List<ChannelListItem> {
+        val scope = channelListQuery.scope
         val minimumTitleAndEpisodeCount = if (scope == GuideScope.PUBLIC) "1" else "0"
         val query = listOfNotNull(
             "scope" to scope.queryValue,
@@ -207,13 +196,11 @@ class StreamChannelerApi(
             "min_episode_count" to minimumTitleAndEpisodeCount,
             channelOrderSeed?.let { "random_seed" to it.toString() },
             "sort_options" to JSONArray().toString(),
-            "filter_options" to filterOptions.toString(),
-            titleId?.let { "title_id" to it },
-        ) + if (runsAutomaticRefresh) {
-            listOf("runs_automatic_refresh" to "true", "automatic_refresh_opens_channel_list" to "true")
-        } else {
-            emptyList()
-        }
+            "filter_options" to channelListQuery.filterOptions.toString(),
+            channelListQuery.titleId?.let { "title_id" to it },
+            ("runs_automatic_refresh" to "true").takeIf { runsAutomaticRefresh },
+            ("automatic_refresh_opens_channel_list" to "true").takeIf { runsAutomaticRefresh },
+        )
         val authorization =
             if (scope == GuideScope.PUBLIC) AuthorizationMode.OPTIONAL else AuthorizationMode.REQUIRED
         val responseJson = JSONObject(sendApiRequest("GET", apiUrl("/channels/with-episodes", query), authorization))
