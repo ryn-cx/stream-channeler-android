@@ -2,6 +2,7 @@
 package com.streamchanneler.app.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.streamchanneler.app.streamingapps.StreamingSiteSettings
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -83,9 +84,10 @@ class LocalAppStorage(context: Context) {
     var marksFinishedVideosCompleted by booleanPreference(MARKS_FINISHED_VIDEOS_COMPLETED_KEY, defaultValue = true)
 
     // TODO: Validate
-    var permissionsSeenAllowed: Set<String>
-        get() = sharedPreferences.getStringSet(PERMISSIONS_SEEN_ALLOWED_KEY, null)?.toSet().orEmpty()
-        set(value) = sharedPreferences.edit().putStringSet(PERMISSIONS_SEEN_ALLOWED_KEY, value).apply()
+    var permissionsSeenAllowed by preference(
+        { getStringSet(PERMISSIONS_SEEN_ALLOWED_KEY, null)?.toSet().orEmpty() },
+        { putStringSet(PERMISSIONS_SEEN_ALLOWED_KEY, it) },
+    )
 
     // TODO: Validate
     var activePlaybackJson by stringPreference(ACTIVE_PLAYBACK_KEY)
@@ -295,56 +297,35 @@ class LocalAppStorage(context: Context) {
     }
 
     // TODO: Validate
-    private fun stringPreference(key: String): ReadWriteProperty<Any?, String?> =
-        object : ReadWriteProperty<Any?, String?> {
-            // TODO: Validate
-            override fun getValue(thisRef: Any?, property: KProperty<*>): String? = sharedPreferences.getString(key, null)
-
-            // TODO: Validate
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: String?) =
-                sharedPreferences.edit().putString(key, value).apply()
-        }
-
-    // TODO: Validate
-    private fun booleanPreference(key: String, defaultValue: Boolean): ReadWriteProperty<Any?, Boolean> =
-        object : ReadWriteProperty<Any?, Boolean> {
-            // TODO: Validate
-            override fun getValue(thisRef: Any?, property: KProperty<*>): Boolean =
-                sharedPreferences.getBoolean(key, defaultValue)
-
-            // TODO: Validate
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) =
-                sharedPreferences.edit().putBoolean(key, value).apply()
-        }
-
-    // TODO: Validate
-    private fun intPreference(key: String, defaultValue: Int): ReadWriteProperty<Any?, Int> =
-        object : ReadWriteProperty<Any?, Int> {
-            // TODO: Validate
-            override fun getValue(thisRef: Any?, property: KProperty<*>): Int = sharedPreferences.getInt(key, defaultValue)
-
-            // TODO: Validate
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) =
-                sharedPreferences.edit().putInt(key, value).apply()
-        }
-
-    // TODO: Validate
-    private fun <T : Enum<T>> enumPreference(
-        key: String,
-        defaultValue: T,
-        enumEntries: List<T>,
+    private fun <T> preference(
+        readValue: SharedPreferences.() -> T,
+        writeValue: SharedPreferences.Editor.(T) -> Unit,
     ): ReadWriteProperty<Any?, T> =
         object : ReadWriteProperty<Any?, T> {
             // TODO: Validate
-            override fun getValue(thisRef: Any?, property: KProperty<*>): T {
-                val storedName = sharedPreferences.getString(key, null) ?: return defaultValue
-                return enumEntries.firstOrNull { it.name == storedName } ?: defaultValue
-            }
+            override fun getValue(thisRef: Any?, property: KProperty<*>): T = sharedPreferences.readValue()
 
             // TODO: Validate
             override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) =
-                sharedPreferences.edit().putString(key, value.name).apply()
+                sharedPreferences.edit().apply { writeValue(value) }.apply()
         }
+
+    // TODO: Validate
+    private fun stringPreference(key: String) = preference({ getString(key, null) }, { putString(key, it) })
+
+    // TODO: Validate
+    private fun booleanPreference(key: String, defaultValue: Boolean) =
+        preference({ getBoolean(key, defaultValue) }, { putBoolean(key, it) })
+
+    // TODO: Validate
+    private fun intPreference(key: String, defaultValue: Int) = preference({ getInt(key, defaultValue) }, { putInt(key, it) })
+
+    // TODO: Validate
+    private fun <T : Enum<T>> enumPreference(key: String, defaultValue: T, enumEntries: List<T>) =
+        preference(
+            { getString(key, null)?.let { storedName -> enumEntries.firstOrNull { it.name == storedName } } ?: defaultValue },
+            { putString(key, it.name) },
+        )
 
     // TODO: Validate
     private companion object {
