@@ -19,9 +19,6 @@ val nhkWorldSite = StreamingSite(
             },
             playerWithoutMediaSession = PlayerWithoutMediaSession(
                 playerActivityClassName = "$TV_PACKAGE_NAME.ui.player.VodPlayerActivity",
-                loadingViewId = null,
-                controlsViewId = "$TV_PACKAGE_NAME:id/playback_controls_dock",
-                adViewId = null,
             ),
             playbackEndRules = {
                 listOf(

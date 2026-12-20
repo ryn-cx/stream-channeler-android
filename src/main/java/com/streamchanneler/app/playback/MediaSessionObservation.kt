@@ -22,7 +22,6 @@ data class MediaSessionObservation(
     val duration: Long?,
     val mediaTitle: String?,
     val playbackSpeed: Float,
-    val playerVideoNumber: Int? = null,
     val mediaId: String? = null,
 )
 

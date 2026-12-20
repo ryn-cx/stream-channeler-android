@@ -47,14 +47,13 @@ class ScreenshotPlayerAutomation(
         packageName: String,
         clickedPlayerButtonKinds: Set<PlayerButtonKind>,
         clicksNextEpisodeAutoplayCancelButton: Boolean,
-        isAppPlaying: Boolean,
     ) {
         val clickedButtonLabelByText = buttonTextByPlayerButtonKind
             .filterKeys { it in clickedPlayerButtonKinds }
             .entries
             .associate { (clickedPlayerButtonKind, clickedButtonText) -> clickedButtonText to clickedPlayerButtonKind.label } +
             nextEpisodeAutoplayCancelButtons
-                .filter { clicksNextEpisodeAutoplayCancelButton && (isAppPlaying || !it.isPressedOnlyWhilePlaying) }
+                .filter { clicksNextEpisodeAutoplayCancelButton }
                 .associate { it.buttonText to it.buttonText }
         if (clickedButtonLabelByText.isEmpty() && automaticallyClosedMenus.isEmpty()) return
         if (!isSkipButtonCheckRunning.compareAndSet(false, true)) return

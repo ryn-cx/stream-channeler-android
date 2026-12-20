@@ -341,7 +341,6 @@ class SkipButtonClickerLiveTest {
                     packageName,
                     screenshotSkipButtonKinds,
                     clicksNextEpisodeAutoplayCancelButton = true,
-                    isAppPlaying = streamingAppPlayback(packageName)?.isPlaying == true,
                 )
             }
             val newScreenshotClickLogLines = StreamingTestDevice

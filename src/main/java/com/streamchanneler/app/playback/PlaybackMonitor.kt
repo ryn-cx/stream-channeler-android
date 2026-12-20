@@ -17,8 +17,6 @@ import com.streamchanneler.app.playback.endrules.P4OnScreenElementAppears
 import com.streamchanneler.app.playback.endrules.PlaybackEndRule
 import com.streamchanneler.app.profiles.ProfilePicker
 import com.streamchanneler.app.screenautomation.ScreenAutomationService
-import com.streamchanneler.app.streamingapps.PlayNextEpisodeWhen
-import com.streamchanneler.app.streamingapps.PlayerButtonKind
 import com.streamchanneler.app.streamingapps.StreamingApp
 import com.streamchanneler.app.streamingapps.StreamingApps
 import com.streamchanneler.app.streamingapps.activePlayNextEpisodeMoments
@@ -139,7 +137,6 @@ class PlaybackMonitor(
     private fun startPolling(activePlayback: ActivePlayback, monitoredStreamingApp: StreamingApp) {
         stopPolling()
         playbackStartedPackageName = null
-        playerWithoutMediaSessionPlayback.resetForNewPlayback()
         activePlayback.targetPackageName?.let(lastReportedMediaTitleListener::start)
         monitoredPlayback = MonitoredPlayback(
             activePlayback = activePlayback,
@@ -161,12 +158,7 @@ class PlaybackMonitor(
             .checkedPlayNextEpisodeMoments
         val checkedMomentEndRules =
             monitoredStreamingApp.activePlayNextEpisodeMoments(checkedPlayNextEpisodeMoments).mapNotNull { activeMoment ->
-                when (activeMoment) {
-                    PlayNextEpisodeWhen.SKIP_CREDITS_APPEARS ->
-                        PlayerButtonKind.SKIP_CREDITS.onScreenElementOfStreamingApp(monitoredStreamingApp)?.let(::P4OnScreenElementAppears)
-                    PlayNextEpisodeWhen.NEXT_EPISODE_BUTTON_APPEARS -> monitoredStreamingApp.nextEpisodeCard?.shownElement?.let(::P4OnScreenElementAppears)
-                    PlayNextEpisodeWhen.EPISODE_ENDS -> null
-                }
+                activeMoment.playerButtonKind?.onScreenElementOfStreamingApp(monitoredStreamingApp)?.let(::P4OnScreenElementAppears)
             }
         return checkedMomentEndRules + monitoredStreamingApp.playbackEndRules()
     }
@@ -211,11 +203,7 @@ class PlaybackMonitor(
             WatchStatus.STILL_WATCHING -> {
                 val playingPackageName = playbackStartedPackageName
                 if (endDetector.hasStartedPlaying && playingPackageName != null) {
-                    polledPlayback.playerButtonPresser.pressShowingButtons(
-                        playingPackageName,
-                        now,
-                        isAppPlaying = observation?.playbackStatus == MediaState.PLAYING,
-                    )
+                    polledPlayback.playerButtonPresser.pressShowingButtons(playingPackageName, now)
                 }
                 mainHandler.postDelayed(pollRunnable, POLL_INTERVAL)
             }

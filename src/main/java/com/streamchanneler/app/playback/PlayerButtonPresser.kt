@@ -33,7 +33,7 @@ class PlayerButtonPresser(private val streamingApp: StreamingApp, private val lo
     private var lastButtonCheckAt = 0L
 
     // TODO: Validate
-    fun pressShowingButtons(playingPackageName: String, now: Long, isAppPlaying: Boolean) {
+    fun pressShowingButtons(playingPackageName: String, now: Long) {
         if (!hasButtonsToPress || now - lastButtonCheckAt < BUTTON_CHECK_INTERVAL) return
         lastButtonCheckAt = now
         val streamingSiteSettings = localAppStorage.streamingSiteSettings(streamingApp.site.pluginKey)
@@ -49,7 +49,6 @@ class PlayerButtonPresser(private val streamingApp: StreamingApp, private val lo
             playingPackageName,
             streamingSiteSettings.clickedPlayerButtons,
             clicksNextEpisodeAutoplayCancelButton = cancelsNextEpisodeAutoplay,
-            isAppPlaying = isAppPlaying,
         )
         if (cancelsNextEpisodeAutoplay) nextEpisodeAutoplayCanceller?.cancelWhenShowing(playingPackageName)
     }
