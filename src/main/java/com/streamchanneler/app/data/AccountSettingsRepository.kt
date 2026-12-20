@@ -27,9 +27,8 @@ class AccountSettingsRepository(
     fun refreshUserSettings(onSuccess: () -> Unit, onFailure: (String) -> Unit) {
         runAccountSettingsWorkInBackground(
             failureLogMessage = "Couldn't refresh the user settings",
-            failureMessageForViewer = "Couldn't refresh the user settings",
-            onSuccess,
-            onFailure,
+            onSuccess = onSuccess,
+            onFailure = onFailure,
         ) {
             localAppStorage.saveSignedInUser(api.fetchSignedInUser())
         }
@@ -46,9 +45,8 @@ class AccountSettingsRepository(
     ) {
         runAccountSettingsWorkInBackground(
             failureLogMessage = "Couldn't save the $pluginKey profile",
-            failureMessageForViewer = "Couldn't save the $pluginKey profile",
-            onSaved,
-            onFailure,
+            onSuccess = onSaved,
+            onFailure = onFailure,
         ) {
             localAppStorage.replaceAccountStreamingProfiles(
                 api.updatePluginProfile(pluginKey, profileName, profileNumber, profilePin),
@@ -65,9 +63,8 @@ class AccountSettingsRepository(
     ) {
         runAccountSettingsWorkInBackground(
             failureLogMessage = "Couldn't save the duplicate episode settings",
-            failureMessageForViewer = "Couldn't save the duplicate episode settings",
-            onSaved,
-            onFailure,
+            onSuccess = onSaved,
+            onFailure = onFailure,
         ) {
             localAppStorage.replaceAccountDuplicateEpisodeSettings(
                 api.updateDuplicateEpisodeSettings(showsPotentialDuplicateEpisodes, subDubChoice),
@@ -131,7 +128,7 @@ class AccountSettingsRepository(
     // TODO: Validate
     private fun runAccountSettingsWorkInBackground(
         failureLogMessage: String,
-        failureMessageForViewer: String,
+        failureMessageForViewer: String = failureLogMessage,
         onSuccess: () -> Unit,
         onFailure: (String) -> Unit,
         accountSettingsWork: () -> Unit,
