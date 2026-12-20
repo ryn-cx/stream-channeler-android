@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.OverScroller
 import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.GuideVideo
+import com.streamchanneler.app.screenautomation.isOkKeyCode
 import com.streamchanneler.app.ui.common.ImageLoader
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
@@ -309,7 +310,7 @@ class GuideGridView(
     // TODO: Validate
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (guideRows.isEmpty()) return super.onKeyDown(keyCode, event)
-        if (isSelectKey(keyCode)) {
+        if (isOkKeyCode(keyCode)) {
             if (event.repeatCount == 0) event.startTracking()
             return true
         }
@@ -358,23 +359,13 @@ class GuideGridView(
 
     // TODO: Validate
     override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean =
-        if (isSelectKey(keyCode)) openFocusedVideoMenu() else super.onKeyLongPress(keyCode, event)
+        if (isOkKeyCode(keyCode)) openFocusedVideoMenu() else super.onKeyLongPress(keyCode, event)
 
     // TODO: Validate
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (!isSelectKey(keyCode) || guideRows.isEmpty()) return super.onKeyUp(keyCode, event)
+        if (!isOkKeyCode(keyCode) || guideRows.isEmpty()) return super.onKeyUp(keyCode, event)
         if (event.isTracking && !event.isCanceled) chooseFocusedCell()
         return true
-    }
-
-    // TODO: Validate
-    private fun isSelectKey(keyCode: Int): Boolean = when (keyCode) {
-        KeyEvent.KEYCODE_DPAD_CENTER,
-        KeyEvent.KEYCODE_ENTER,
-        KeyEvent.KEYCODE_NUMPAD_ENTER,
-        KeyEvent.KEYCODE_BUTTON_A,
-        -> true
-        else -> false
     }
 
     // TODO: Validate

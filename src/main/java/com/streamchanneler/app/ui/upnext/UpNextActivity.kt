@@ -24,6 +24,7 @@ import androidx.activity.OnBackPressedCallback
 import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.UpNextAnnouncer
+import com.streamchanneler.app.screenautomation.isOkKeyCode
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.ui.common.AutoScrollingTextLine
 import com.streamchanneler.app.ui.common.UiColors
@@ -191,15 +192,11 @@ class UpNextActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val isKeyReleased = event.action == KeyEvent.ACTION_UP
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_B -> if (isKeyReleased) onBackPressedDispatcher.onBackPressed()
-            KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_BUTTON_A,
-            KeyEvent.KEYCODE_MEDIA_PLAY,
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            -> if (isKeyReleased) finishUpNext(if (cancelButton.isFocused) RESULT_CANCELED else RESULT_OK)
+        val keyCode = event.keyCode
+        when {
+            keyCode == KeyEvent.KEYCODE_BUTTON_B -> if (isKeyReleased) onBackPressedDispatcher.onBackPressed()
+            isOkKeyCode(keyCode) || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
+                if (isKeyReleased) finishUpNext(if (cancelButton.isFocused) RESULT_CANCELED else RESULT_OK)
             else -> return super.dispatchKeyEvent(event)
         }
         return true
