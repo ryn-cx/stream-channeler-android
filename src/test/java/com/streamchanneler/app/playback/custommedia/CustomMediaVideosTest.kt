@@ -12,7 +12,7 @@ class CustomMediaVideosTest {
     @Test
     fun movesUserNameAndPasswordFromLinkToAuthorizationHeader() {
         val customMediaVideoLink = CustomMediaVideos.videoLinkFromUrl(
-            "https://viewer:p%3Ba%25%7D%2Bs%28s@files.example.com/TV%20Shows/Some%20Show!%20(2026)/Some.Show.S01E06.mkv",
+            "https://viewer:p;a%}+s(s@files.example.com/TV Shows/Some Show! (2026)/Some.Show.S01E06.mkv",
         )
         assertEquals(
             "https://files.example.com/TV%20Shows/Some%20Show!%20(2026)/Some.Show.S01E06.mkv",
@@ -28,6 +28,16 @@ class CustomMediaVideosTest {
         assertEquals(
             CustomMediaVideoLink("https://files.example.com/Some.Movie.2020.mp4", basicAuthorizationHeader = null),
             CustomMediaVideos.videoLinkFromUrl("https://files.example.com/Some.Movie.2020.mp4"),
+        )
+    }
+
+    // TODO: Validate
+    @Test
+    fun encodesQuestionMarkHashAndPercentSignOfFileName() {
+        assertEquals(
+            "https://files.example.com/%5BBD%5D%20Show%20%231%3F%20100%25%E2%80%99s.mkv",
+            CustomMediaVideos.videoLinkFromUrl("https://files.example.com/[BD] Show #1? 100%\u2019s.mkv")
+                ?.videoUrlWithoutSignIn,
         )
     }
 

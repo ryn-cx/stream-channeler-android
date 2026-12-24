@@ -23,7 +23,55 @@ object CustomMediaVideos {
         if (video.pluginKey == CUSTOM_MEDIA_PLUGIN_KEY) videoLinkFromUrl(video.url) else null
 
     // TODO: Validate
-    fun videoLinkFromUrl(videoUrl: String): CustomMediaVideoLink? {
+    // The scheme, the user name and password with the host, and everything after the host of an http or https address.
+    private val WEB_ADDRESS_PATTERN = Regex("^(https?://)([^/]*)(.*)$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+    // TODO: Validate
+    // The characters that encodeURIComponent in a browser leaves as they are, so an encoded link reads the same as one
+    // copied from a browser.
+    private const val CHARACTERS_LEFT_AS_THEY_ARE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()"
+
+    // TODO: Validate
+    /**
+     * Returns a custom media path, which the server stores as plain text, with its user name, password, and everything
+     * after the host URL encoded, or the path unchanged when it is not an http or https address. A "?", "#", or "%"
+     * after the host is part of a file name, so it is encoded too.
+     */
+    fun encodedWebAddress(customMediaPath: String): String {
+        val webAddressMatch = WEB_ADDRESS_PATTERN.matchEntire(customMediaPath) ?: return customMediaPath
+        val (scheme, authority, pathAfterHost) = webAddressMatch.destructured
+        val signInEnd = authority.lastIndexOf('@')
+        val host = authority.substring(signInEnd + 1)
+        val encodedSignIn = if (signInEnd == -1) {
+            ""
+        } else {
+            val signIn = authority.substring(0, signInEnd)
+            val passwordStart = signIn.indexOf(':')
+            if (passwordStart == -1) {
+                "${percentEncoded(signIn)}@"
+            } else {
+                "${percentEncoded(signIn.substring(0, passwordStart))}:${percentEncoded(signIn.substring(passwordStart + 1))}@"
+            }
+        }
+        val encodedPathAfterHost = pathAfterHost.split('/').joinToString("/") { pathSegment -> percentEncoded(pathSegment) }
+        return "$scheme$encodedSignIn$host$encodedPathAfterHost"
+    }
+
+    // TODO: Validate
+    private fun percentEncoded(plainText: String): String = buildString {
+        for (utf8Byte in plainText.toByteArray(Charsets.UTF_8)) {
+            val character = (utf8Byte.toInt() and 0xFF).toChar()
+            if (character in CHARACTERS_LEFT_AS_THEY_ARE) {
+                append(character)
+            } else {
+                append('%').append("%02X".format(utf8Byte.toInt() and 0xFF))
+            }
+        }
+    }
+
+    // TODO: Validate
+    fun videoLinkFromUrl(plainVideoUrl: String): CustomMediaVideoLink? {
+        val videoUrl = encodedWebAddress(plainVideoUrl)
         val videoUri = runCatching { URI(videoUrl) }.getOrNull() ?: return null
         if (videoUri.scheme?.lowercase() != "https" || videoUri.host == null) return null
         val encodedSignIn = videoUri.rawUserInfo ?: return CustomMediaVideoLink(videoUrl, basicAuthorizationHeader = null)
