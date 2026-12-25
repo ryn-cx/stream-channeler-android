@@ -8,7 +8,6 @@ import android.widget.LinearLayout
 import com.streamchanneler.app.screenautomation.ScreenAutomationService
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.streamingapps.ALL_STREAMING_SITES
-import com.streamchanneler.app.streamingapps.CustomMediaPlayer
 import com.streamchanneler.app.streamingapps.PlayNextEpisodeWhen
 import com.streamchanneler.app.streamingapps.StreamingApp
 import com.streamchanneler.app.streamingapps.StreamingApps
@@ -225,9 +224,11 @@ internal class StreamingSiteSettingsPanels(
     private fun sitePanelColumn(streamingSite: StreamingSite): LinearLayout {
         val sitePanelColumn = activity.settingsPanelColumn()
         sitePanelColumn.addView(activity.sectionHeading(streamingSite.pluginKey))
-        if (streamingSite === customMediaSite) addCustomMediaPlayerRows(sitePanelColumn)
-        sitePanelColumn.addView(activity.sectionHeading("Play the next episode when"))
-        for (playNextEpisodeMoment in streamingSite.playNextEpisodeWhenChoices()) {
+        if (streamingSite === customMediaSite) addCustomMediaSignInRows(sitePanelColumn)
+        val playNextEpisodeWhenChoices = streamingSite.playNextEpisodeWhenChoices()
+        // A site without streaming apps, such as custom media, has no moments to choose from.
+        if (playNextEpisodeWhenChoices.isNotEmpty()) sitePanelColumn.addView(activity.sectionHeading("Play the next episode when"))
+        for (playNextEpisodeMoment in playNextEpisodeWhenChoices) {
             if (!streamingSite.canPlayNextEpisodeMomentBeChecked(playNextEpisodeMoment)) {
                 sitePanelColumn.addView(
                     activity.unfocusableTextLabel("${playNextEpisodeMoment.settingLabel} (always on)", 15f, UiColors.TEXT_SECONDARY).apply {
@@ -288,18 +289,7 @@ internal class StreamingSiteSettingsPanels(
     }
 
     // TODO: Validate
-    private fun addCustomMediaPlayerRows(sitePanelColumn: LinearLayout) {
-        sitePanelColumn.addView(activity.sectionHeading("Play custom media in"))
-        for (customMediaPlayer in CustomMediaPlayer.entries) {
-            settingRows.addRow(
-                sitePanelColumn,
-                settingLabel = { customMediaPlayer.settingLabel },
-                settingRowEnd = {
-                    SettingRowEnd.Switch(onOrOffSettingSwitchState(localAppStorage.customMediaPlayer == customMediaPlayer))
-                },
-                onChosen = { localAppStorage.customMediaPlayer = customMediaPlayer },
-            )
-        }
+    private fun addCustomMediaSignInRows(sitePanelColumn: LinearLayout) {
         // The sign-ins are saved in the account's encrypted secrets, so they need a signed-in account.
         if (!localAppStorage.isSignedIn) return
         sitePanelColumn.addView(activity.sectionHeading("Sign-ins"))

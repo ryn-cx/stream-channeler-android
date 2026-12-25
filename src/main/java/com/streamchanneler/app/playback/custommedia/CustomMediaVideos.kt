@@ -59,10 +59,6 @@ object CustomMediaVideos {
     }
 
     // TODO: Validate
-    /** Returns whether the custom media path is an http or https address, which are the only links a player is given. */
-    fun isWebAddress(customMediaPath: String): Boolean = WEB_ADDRESS_PATTERN.matches(customMediaPath)
-
-    // TODO: Validate
     // The scheme, the user name and password with the host, and everything after the host of an http or https address.
     private val WEB_ADDRESS_PATTERN = Regex("^(https?://)([^/]*)(.*)$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 

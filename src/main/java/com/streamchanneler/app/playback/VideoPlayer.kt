@@ -74,8 +74,7 @@ class VideoPlayer(
         val shownVideoTitleName = video.guideButtonTitles(localAppStorage.episodeTitleChoice).titleName
         // Custom media opens in the app's own player only when it is the chosen player. VLC and MX Player are opened
         // by the streaming app launcher.
-        val isOwnPlayerChosenForCustomMedia = localAppStorage.customMediaPlayer.streamingApp == null
-        CustomMediaVideos.customMediaVideoLinkOfGuideVideo(video, localAppStorage.customMediaSignIns)?.takeIf { isOwnPlayerChosenForCustomMedia }?.let { customMediaVideoLink ->
+        CustomMediaVideos.customMediaVideoLinkOfGuideVideo(video, localAppStorage.customMediaSignIns)?.let { customMediaVideoLink ->
             return ArchivePlayerActivity.playCustomMediaVideoIntent(launchingContext, customMediaVideoLink, shownVideoTitleName)
         }
         ArchiveOrgVideos.archiveVideoLinkOfGuideVideo(video)?.let { archiveVideoLink ->

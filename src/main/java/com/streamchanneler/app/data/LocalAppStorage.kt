@@ -6,7 +6,6 @@ import android.content.SharedPreferences
 import com.streamchanneler.app.data.secrets.SecretsState
 import com.streamchanneler.app.data.secrets.StoredSecrets
 import com.streamchanneler.app.playback.custommedia.CustomMediaSignIn
-import com.streamchanneler.app.streamingapps.CustomMediaPlayer
 import com.streamchanneler.app.streamingapps.StreamingSiteSettings
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -71,9 +70,6 @@ class LocalAppStorage(context: Context) {
         EpisodeTitleChoice.TMDB_WITH_SOURCE_DIFFERENCES,
         EpisodeTitleChoice.entries,
     )
-
-    // TODO: Validate
-    var customMediaPlayer by enumPreference(CUSTOM_MEDIA_PLAYER_KEY, CustomMediaPlayer.VLC, CustomMediaPlayer.entries)
 
     // TODO: Validate
     var minimumVideoLength by intPreference(MINIMUM_VIDEO_LENGTH_KEY, DEFAULT_MINIMUM_VIDEO_LENGTH)
@@ -397,9 +393,6 @@ class LocalAppStorage(context: Context) {
 
         // TODO: Validate
         const val EPISODE_TITLE_CHOICE_KEY = "episodeTitleChoice"
-
-        // TODO: Validate
-        const val CUSTOM_MEDIA_PLAYER_KEY = "customMediaPlayer"
 
         // TODO: Validate
         const val GUIDE_DETAILS_HEIGHT_KEY = "guideDetailsHeightPercent"

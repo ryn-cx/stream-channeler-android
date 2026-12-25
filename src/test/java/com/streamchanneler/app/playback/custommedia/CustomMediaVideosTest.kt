@@ -137,11 +137,6 @@ class CustomMediaVideosTest {
     // TODO: Validate
     @Test
     fun opensOnlyHttpAndHttpsPaths() {
-        assertEquals(true, CustomMediaVideos.isWebAddress("https://files.example.com/Some.Movie.mkv"))
-        assertEquals(true, CustomMediaVideos.isWebAddress("HTTP://files.example.com/Some.Movie.mkv"))
-        assertEquals(false, CustomMediaVideos.isWebAddress("javascript:alert(1)"))
-        assertEquals(false, CustomMediaVideos.isWebAddress("file:///storage/emulated/0/Movies/Some.Movie.mkv"))
-        assertEquals(false, CustomMediaVideos.isWebAddress("D:\\TV Shows\\Some.Show.S01E06.mkv"))
         val signInForEverything = CustomMediaSignIn("", "someone", "secret")
         assertEquals("javascript:alert(1)", CustomMediaVideos.encodedWebAddressWithSignIn("javascript:alert(1)", listOf(signInForEverything)))
         assertNull(CustomMediaVideos.videoLinkFromUrl("http://files.example.com/Some.Movie.mkv", listOf(signInForEverything)))

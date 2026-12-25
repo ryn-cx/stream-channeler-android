@@ -8,10 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import com.streamchanneler.app.data.GuideVideo
-import com.streamchanneler.app.playback.custommedia.CustomMediaVideos
-import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.streamingapps.StreamingApp
-import com.streamchanneler.app.streamingapps.customMediaLinkWithSignIn
 import com.streamchanneler.app.streamingapps.customMediaSite
 import com.streamchanneler.app.streamingapps.findStreamingSite
 
@@ -41,31 +38,16 @@ object StreamingAppLauncher {
                 // plugin that was added to the backend.
                 ?: return playVideoResult.Failed("This version of the app does not support the URL ${video.url}")
 
-        if (streamingSite === customMediaSite) return playCustomMediaVideo(context, video)
+        // A custom media video that reaches this launcher is one that the app's own player can't open.
+        if (streamingSite === customMediaSite) {
+            return playVideoResult.Failed("Only custom media saved as an https link can be played.")
+        }
 
         val installedStreamingApp = streamingSite.apps.firstOrNull { it.isInstalled(context.packageManager) }
             ?: return playVideoResult.Failed("Install ${streamingSite.pluginKey} to play this video.")
 
         return playVideoInApp(context, installedStreamingApp, video)
             ?:playVideoResult.Failed("${streamingSite.pluginKey} could not open this video.")
-    }
-
-    // TODO: Validate
-    /** Opens a custom media video in the player chosen in the settings, instead of the first installed player. */
-    private fun playCustomMediaVideo(context: Context, video: GuideVideo): playVideoResult {
-        val customMediaPlayer = context.streamChannelerApp.localAppStorage.customMediaPlayer
-        val customMediaPlayerApp = customMediaPlayer.streamingApp
-            ?: return playVideoResult.Failed("${customMediaPlayer.settingLabel} can only play https links.")
-        // Only http and https links are given to a player. A path such as "D:\Videos\Movie.mkv" is on another device.
-        if (!CustomMediaVideos.isWebAddress(video.url)) {
-            return playVideoResult.Failed("This custom media file is not saved as an http or https link.")
-        }
-        if (!customMediaPlayerApp.isInstalled(context.packageManager)) {
-            return playVideoResult.Failed("Install ${customMediaPlayer.settingLabel} to play this video.")
-        }
-        val customMediaSignIns = context.streamChannelerApp.localAppStorage.customMediaSignIns
-        return playVideoInApp(context, customMediaPlayerApp, video, customMediaLinkWithSignIn(video, customMediaSignIns))
-            ?: playVideoResult.Failed("${customMediaPlayer.settingLabel} could not open this video.")
     }
 
     // TODO: Validate
