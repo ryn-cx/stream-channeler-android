@@ -26,6 +26,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import com.streamchanneler.app.playback.PlaybackMonitor
 import com.streamchanneler.app.playback.PlaybackOutcome
@@ -67,6 +68,18 @@ class ArchivePlayerActivity : ComponentActivity(), Player.Listener {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         playerView = PlayerView(this).apply {
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+            // Media3 falls back to CaptionStyleCompat.DEFAULT when system captions are off, and
+            // that style draws an opaque black box behind every subtitle line.
+            subtitleView?.setStyle(
+                CaptionStyleCompat(
+                    Color.WHITE,
+                    Color.TRANSPARENT,
+                    Color.TRANSPARENT,
+                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                    Color.BLACK,
+                    null,
+                ),
+            )
             setControllerVisibilityListener(
                 PlayerView.ControllerVisibilityListener { controllerVisibility ->
                     isPlayerControllerShowing = controllerVisibility == View.VISIBLE
