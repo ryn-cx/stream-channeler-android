@@ -14,17 +14,62 @@ import java.util.Base64
 data class CustomMediaVideoLink(val videoUrlWithoutSignIn: String, val basicAuthorizationHeader: String?)
 
 // TODO: Validate
+/** A custom media server's user name and password, from the user's end-to-end encrypted secrets. */
+data class CustomMediaSignIn(val webAddressPrefix: String, val username: String, val password: String)
+
+// TODO: Validate
 object CustomMediaVideos {
     // TODO: Validate
     private const val CUSTOM_MEDIA_PLUGIN_KEY = "Custom Media"
 
     // TODO: Validate
-    fun customMediaVideoLinkOfGuideVideo(video: GuideVideo): CustomMediaVideoLink? =
-        if (video.pluginKey == CUSTOM_MEDIA_PLUGIN_KEY) videoLinkFromUrl(video.url) else null
+    fun customMediaVideoLinkOfGuideVideo(video: GuideVideo, customMediaSignIns: List<CustomMediaSignIn>): CustomMediaVideoLink? =
+        if (video.pluginKey == CUSTOM_MEDIA_PLUGIN_KEY) videoLinkFromUrl(video.url, customMediaSignIns) else null
+
+    // TODO: Validate
+    /** Return the sign-in with the longest web address prefix that the plain-text custom media path starts with. */
+    fun matchingCustomMediaSignIn(customMediaPath: String, customMediaSignIns: List<CustomMediaSignIn>): CustomMediaSignIn? {
+        val schemeAndAuthorityOfPath = SCHEME_AND_AUTHORITY_PATTERN.find(customMediaPath)?.value ?: return null
+        // A prefix only matches when it has the path's whole host. Otherwise the prefix "https://files.example.com"
+        // would also match "https://files.example.com.other.example/" and "https://files.example.com@other.example/",
+        // and the password would be sent to that other server.
+        return customMediaSignIns
+            .filter { customMediaSignIn ->
+                customMediaPath.startsWith(customMediaSignIn.webAddressPrefix) &&
+                    customMediaSignIn.webAddressPrefix.length >= schemeAndAuthorityOfPath.length
+            }
+            .maxByOrNull { matchingCustomMediaSignIn -> matchingCustomMediaSignIn.webAddressPrefix.length }
+    }
+
+    // TODO: Validate
+    /**
+     * Returns [encodedWebAddress] of the custom media path, with the user name and password of the matching sign-in
+     * added. The path is returned as [encodedWebAddress] returns it when no sign-in matches.
+     */
+    fun encodedWebAddressWithSignIn(customMediaPath: String, customMediaSignIns: List<CustomMediaSignIn>): String {
+        val encodedPath = encodedWebAddress(customMediaPath)
+        val matchingSignIn = matchingCustomMediaSignIn(customMediaPath, customMediaSignIns) ?: return encodedPath
+        val webAddressMatch = WEB_ADDRESS_PATTERN.matchEntire(encodedPath) ?: return encodedPath
+        val (scheme, authority, pathAfterHost) = webAddressMatch.destructured
+        // The matching sign-in replaces a user name and password written in the path.
+        val host = authority.substringAfterLast('@')
+        // The sign-in is added after the path is encoded, because a "/" or "@" in the password would otherwise be
+        // read as the end of the host.
+        return "$scheme${percentEncoded(matchingSignIn.username)}:${percentEncoded(matchingSignIn.password)}@$host$pathAfterHost"
+    }
+
+    // TODO: Validate
+    /** Returns whether the custom media path is an http or https address, which are the only links a player is given. */
+    fun isWebAddress(customMediaPath: String): Boolean = WEB_ADDRESS_PATTERN.matches(customMediaPath)
 
     // TODO: Validate
     // The scheme, the user name and password with the host, and everything after the host of an http or https address.
     private val WEB_ADDRESS_PATTERN = Regex("^(https?://)([^/]*)(.*)$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+    // TODO: Validate
+    // The scheme, user name, password, and host of an http or https address, which is everything before the first "/"
+    // of its path.
+    private val SCHEME_AND_AUTHORITY_PATTERN = Regex("^https?://[^/]*", RegexOption.IGNORE_CASE)
 
     // TODO: Validate
     // The characters that encodeURIComponent in a browser leaves as they are, so an encoded link reads the same as one
@@ -53,8 +98,8 @@ object CustomMediaVideos {
                 "${percentEncoded(signIn.substring(0, passwordStart))}:${percentEncoded(signIn.substring(passwordStart + 1))}@"
             }
         }
-        val encodedPathAfterHost = pathAfterHost.split('/').joinToString("/") { pathSegment -> percentEncoded(pathSegment) }
-        return "$scheme$encodedSignIn$host$encodedPathAfterHost"
+        // Test build: the path after the host is passed to the player as the server stores it, without URL encoding.
+        return "$scheme$encodedSignIn$host$pathAfterHost"
     }
 
     // TODO: Validate
@@ -70,8 +115,8 @@ object CustomMediaVideos {
     }
 
     // TODO: Validate
-    fun videoLinkFromUrl(plainVideoUrl: String): CustomMediaVideoLink? {
-        val videoUrl = encodedWebAddress(plainVideoUrl)
+    fun videoLinkFromUrl(plainVideoUrl: String, customMediaSignIns: List<CustomMediaSignIn> = emptyList()): CustomMediaVideoLink? {
+        val videoUrl = encodedWebAddressWithSignIn(plainVideoUrl, customMediaSignIns)
         val videoUri = runCatching { URI(videoUrl) }.getOrNull() ?: return null
         if (videoUri.scheme?.lowercase() != "https" || videoUri.host == null) return null
         val encodedSignIn = videoUri.rawUserInfo ?: return CustomMediaVideoLink(videoUrl, basicAuthorizationHeader = null)

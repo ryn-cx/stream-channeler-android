@@ -8,6 +8,7 @@ import com.streamchanneler.app.data.AccountSettingsRepository
 import com.streamchanneler.app.data.GuideRepository
 import com.streamchanneler.app.data.LocalAppStorage
 import com.streamchanneler.app.data.StreamChannelerApi
+import com.streamchanneler.app.data.secrets.EncryptedSecretsRepository
 import com.streamchanneler.app.mediasessions.MediaSessions
 import com.streamchanneler.app.playback.NextEpisodeCountdown
 import com.streamchanneler.app.playback.PlaybackMonitor
@@ -29,6 +30,9 @@ class StreamChannelerApp : Application() {
         private set
     // TODO: Validate
     lateinit var api: StreamChannelerApi
+        private set
+    // TODO: Validate
+    lateinit var encryptedSecrets: EncryptedSecretsRepository
         private set
     // TODO: Validate
     lateinit var accountSettings: AccountSettingsRepository
@@ -62,7 +66,8 @@ class StreamChannelerApp : Application() {
             readAccessToken = { localAppStorage.accessToken },
             readLocalSourcePreferencesJson = { localAppStorage.localSourcePreferencesJson },
         )
-        accountSettings = AccountSettingsRepository(api, localAppStorage)
+        encryptedSecrets = EncryptedSecretsRepository(api, localAppStorage)
+        accountSettings = AccountSettingsRepository(api, localAppStorage, encryptedSecrets)
         guideRepository = GuideRepository(api, localAppStorage, accountSettings, File(filesDir, "guide-cache.json"))
         imageLoader = ImageLoader()
         mediaSessions = MediaSessions(this, ComponentName(this, PlaybackWatcherService::class.java))

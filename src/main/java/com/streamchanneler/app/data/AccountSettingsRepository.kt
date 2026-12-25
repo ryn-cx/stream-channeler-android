@@ -4,12 +4,26 @@ package com.streamchanneler.app.data
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.streamchanneler.app.data.secrets.EncryptedSecretsRepository
+import com.streamchanneler.app.playback.custommedia.CustomMediaSignIn
 import java.util.concurrent.Executors
+import org.json.JSONArray
+import org.json.JSONObject
+
+// TODO: Validate
+/** A streaming profile to save. A null or empty value removes that field. */
+data class StreamingProfileChange(
+    val pluginKey: String,
+    val profileName: String?,
+    val profileNumber: Int?,
+    val profilePin: String?,
+)
 
 // TODO: Validate
 class AccountSettingsRepository(
     private val api: StreamChannelerApi,
     private val localAppStorage: LocalAppStorage,
+    private val encryptedSecrets: EncryptedSecretsRepository,
 ) {
     // TODO: Validate
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -21,6 +35,8 @@ class AccountSettingsRepository(
         runCatching { api.fetchSignedInUser() }
             .onSuccess(localAppStorage::saveSignedInUser)
             .onFailure { Log.w(TAG, "Couldn't load the account's refresh settings", it) }
+        runCatching { encryptedSecrets.refreshSecretVault() }
+            .onFailure { Log.w(TAG, "Couldn't load the encrypted secrets", it) }
     }
 
     // TODO: Validate
@@ -31,27 +47,88 @@ class AccountSettingsRepository(
             onFailure = onFailure,
         ) {
             localAppStorage.saveSignedInUser(api.fetchSignedInUser())
+            // A server without the encrypted secrets endpoint answers 404, which must not fail the refresh.
+            runCatching { encryptedSecrets.refreshSecretVault() }
+                .onFailure { Log.w(TAG, "Couldn't load the encrypted secrets", it) }
         }
     }
 
     // TODO: Validate
-    fun updateAccountStreamingProfile(
-        pluginKey: String,
-        profileName: String?,
-        profileNumber: Int?,
-        profilePin: String?,
+    /** Open the encrypted secrets with the account password. PBKDF2 takes a few seconds on a TV. */
+    fun unlockEncryptedSecrets(password: String, onUnlocked: () -> Unit, onFailure: (String) -> Unit) {
+        runAccountSettingsWorkInBackground(
+            failureLogMessage = "Couldn't unlock the encrypted secrets",
+            failureMessageForViewer = "Couldn't unlock",
+            onSuccess = onUnlocked,
+            onFailure = onFailure,
+        ) {
+            encryptedSecrets.unlockWithPassword(password)
+        }
+    }
+
+    // TODO: Validate
+    /**
+     * Save the streaming profiles to the encrypted secrets. Empty fields are removed, and a streaming service whose
+     * profile has no fields left is removed. Fields and keys that this app does not know are kept.
+     */
+    fun updateAccountStreamingProfiles(
+        streamingProfileChanges: List<StreamingProfileChange>,
         onSaved: () -> Unit,
         onFailure: (String) -> Unit,
     ) {
         runAccountSettingsWorkInBackground(
-            failureLogMessage = "Couldn't save the $pluginKey profile",
+            failureLogMessage = "Couldn't save the streaming profiles",
             onSuccess = onSaved,
             onFailure = onFailure,
         ) {
-            localAppStorage.replaceAccountStreamingProfiles(
-                api.updatePluginProfile(pluginKey, profileName, profileNumber, profilePin),
-            )
+            encryptedSecrets.saveSecrets { secretsJson ->
+                val pluginKeyToProfileJson = secretsJson.optJSONObject("plugin_key_to_profile")
+                    ?: JSONObject().also { secretsJson.put("plugin_key_to_profile", it) }
+                for (streamingProfileChange in streamingProfileChanges) {
+                    val profileJson = pluginKeyToProfileJson.optJSONObject(streamingProfileChange.pluginKey) ?: JSONObject()
+                    profileJson.putOrRemove("profile_name", streamingProfileChange.profileName?.ifEmpty { null })
+                    profileJson.putOrRemove("profile_number", streamingProfileChange.profileNumber?.takeIf { it > 0 })
+                    profileJson.putOrRemove("pin", streamingProfileChange.profilePin?.ifEmpty { null })
+                    if (profileJson.length() == 0) {
+                        pluginKeyToProfileJson.remove(streamingProfileChange.pluginKey)
+                    } else {
+                        pluginKeyToProfileJson.put(streamingProfileChange.pluginKey, profileJson)
+                    }
+                }
+            }
         }
+    }
+
+    // TODO: Validate
+    /** Replace the custom media sign-ins in the encrypted secrets with [customMediaSignIns]. Other keys are kept. */
+    fun replaceCustomMediaSignIns(
+        customMediaSignIns: List<CustomMediaSignIn>,
+        onSaved: () -> Unit,
+        onFailure: (String) -> Unit,
+    ) {
+        runAccountSettingsWorkInBackground(
+            failureLogMessage = "Couldn't save the custom media sign-ins",
+            onSuccess = onSaved,
+            onFailure = onFailure,
+        ) {
+            encryptedSecrets.saveSecrets { secretsJson ->
+                val customMediaSignInsJson = JSONArray()
+                for (customMediaSignIn in customMediaSignIns) {
+                    customMediaSignInsJson.put(
+                        JSONObject()
+                            .put("web_address_prefix", customMediaSignIn.webAddressPrefix)
+                            .put("username", customMediaSignIn.username)
+                            .put("password", customMediaSignIn.password),
+                    )
+                }
+                secretsJson.put("custom_media_sign_ins", customMediaSignInsJson)
+            }
+        }
+    }
+
+    // TODO: Validate
+    private fun JSONObject.putOrRemove(fieldName: String, fieldValue: Any?) {
+        if (fieldValue == null) remove(fieldName) else put(fieldName, fieldValue)
     }
 
     // TODO: Validate

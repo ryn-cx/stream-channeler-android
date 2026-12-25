@@ -23,6 +23,7 @@ import com.streamchanneler.app.data.DEFAULT_GUIDE_DETAILS_HEIGHT
 import com.streamchanneler.app.data.DEFAULT_ZOOM
 import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.SubDubChoice
+import com.streamchanneler.app.data.secrets.SecretsState
 import com.streamchanneler.app.playback.ForegroundReturner
 import com.streamchanneler.app.playback.PlaybackWatcherService
 import com.streamchanneler.app.playback.UpNextAnnouncer
@@ -374,6 +375,16 @@ class SettingsActivity : Activity() {
             settingRowEnd = { SettingRowEnd.Empty },
             onChosen = { LoginActivity.signOutAndShowLogin(this) },
         )
+        if (localAppStorage.isSignedIn) {
+            settingRows.addRow(
+                generalPanelColumn,
+                settingLabel = { "Encrypted streaming profiles and custom media sign-ins" },
+                settingRowEnd = { SettingRowEnd.Value(encryptedSecretsStateLabel(localAppStorage.secretsState)) },
+                onChosen = {
+                    if (localAppStorage.secretsState !is SecretsState.Unlocked) showEncryptedSecretsUnlockDialog(::renderSettings)
+                },
+            )
+        }
         generalPanelColumn.addView(sectionHeading("Debugging"))
         settingRows.addRow(
             generalPanelColumn,

@@ -8,12 +8,14 @@ import android.widget.LinearLayout
 import com.streamchanneler.app.screenautomation.ScreenAutomationService
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.streamingapps.ALL_STREAMING_SITES
+import com.streamchanneler.app.streamingapps.CustomMediaPlayer
 import com.streamchanneler.app.streamingapps.PlayNextEpisodeWhen
 import com.streamchanneler.app.streamingapps.StreamingApp
 import com.streamchanneler.app.streamingapps.StreamingApps
 import com.streamchanneler.app.streamingapps.StreamingSite
 import com.streamchanneler.app.streamingapps.StreamingSiteSettings
 import com.streamchanneler.app.streamingapps.StreamingSiteToggleSetting
+import com.streamchanneler.app.streamingapps.customMediaSite
 import com.streamchanneler.app.ui.common.SourceFaviconDrawable
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.dp
@@ -43,6 +45,8 @@ internal class StreamingSiteSettingsPanels(
     private val streamingAppsTakingProfilePins = streamingAppsWithProfileScreens
         .filter { profileStreamingApp -> profileStreamingApp.pinEntry != null }
         .distinctBy { profileStreamingApp -> profileStreamingApp.site.pluginKey }
+    // TODO: Validate
+    private val customMediaSignInSettings = CustomMediaSignInSettings(activity, afterSettingChanged)
     // TODO: Validate
     private val pluginKeyToSiteFaviconDrawables = mutableMapOf<String, MutableList<SourceFaviconDrawable>>()
 
@@ -92,6 +96,10 @@ internal class StreamingSiteSettingsPanels(
         if (streamingAppsPickingProfilesByName.isNotEmpty() || streamingAppsTakingProfilePins.isNotEmpty()) {
             allAppsPanelColumn.addView(activity.sectionHeading("Streaming profile"))
             allAppsPanelColumn.addView(activity.streamingProfileWarning(), activity.rowSpacingLayoutParams())
+            allAppsPanelColumn.addView(
+                activity.streamingProfileEncryptionExplanationButton(),
+                activity.rowSpacingLayoutParams(),
+            )
         }
         addAllAppsProfileRow(
             allAppsPanelColumn,
@@ -145,9 +153,19 @@ internal class StreamingSiteSettingsPanels(
             allAppsPanelColumn,
             streamingAppIcons = profileStreamingApps.map { siteFavicon(it.site) },
             settingLabel = settingLabel,
-            settingRowEnd = { SettingRowEnd.Value((unsavedValue ?: sharedSavedValue())?.let(shownValueLabel) ?: "Mixed") },
+            settingRowEnd = {
+                if (streamingProfileSettings.areAccountProfilesLocked) {
+                    SettingRowEnd.Value(LOCKED_PROFILE_LABEL)
+                } else {
+                    SettingRowEnd.Value((unsavedValue ?: sharedSavedValue())?.let(shownValueLabel) ?: "Mixed")
+                }
+            },
             hasUnsavedChange = { unsavedValue != null },
             onChosen = {
+                if (streamingProfileSettings.areAccountProfilesLocked) {
+                    streamingProfileSettings.unlockAccountProfiles()
+                    return@addRowWithSaveButton
+                }
                 activity.showSingleInputDialog(
                     title = settingLabel,
                     message = dialogMessage(profileStreamingApps.joinToString { it.site.pluginKey }),
@@ -207,6 +225,7 @@ internal class StreamingSiteSettingsPanels(
     private fun sitePanelColumn(streamingSite: StreamingSite): LinearLayout {
         val sitePanelColumn = activity.settingsPanelColumn()
         sitePanelColumn.addView(activity.sectionHeading(streamingSite.pluginKey))
+        if (streamingSite === customMediaSite) addCustomMediaPlayerRows(sitePanelColumn)
         sitePanelColumn.addView(activity.sectionHeading("Play the next episode when"))
         for (playNextEpisodeMoment in streamingSite.playNextEpisodeWhenChoices()) {
             if (!streamingSite.canPlayNextEpisodeMomentBeChecked(playNextEpisodeMoment)) {
@@ -243,6 +262,10 @@ internal class StreamingSiteSettingsPanels(
         if (siteProfileStreamingApps.isNotEmpty()) {
             sitePanelColumn.addView(activity.sectionHeading("Streaming profile"))
             sitePanelColumn.addView(activity.streamingProfileWarning(), activity.rowSpacingLayoutParams())
+            sitePanelColumn.addView(
+                activity.streamingProfileEncryptionExplanationButton(),
+                activity.rowSpacingLayoutParams(),
+            )
         }
         for (profileStreamingApp in siteProfileStreamingApps) {
             val profileScreen = profileStreamingApp.profileScreen ?: continue
@@ -256,12 +279,36 @@ internal class StreamingSiteSettingsPanels(
                 settingRows.addRow(
                     sitePanelColumn,
                     settingLabel = { "$pluginKey profile PIN" },
-                    settingRowEnd = { SettingRowEnd.Value(hiddenProfilePinLabel(localAppStorage.streamingProfilePin(pluginKey))) },
+                    settingRowEnd = { SettingRowEnd.Value(streamingProfileSettings.profilePinLabel(pluginKey)) },
                     onChosen = { streamingProfileSettings.editProfilePin(pluginKey) },
                 )
             }
         }
         return sitePanelColumn
+    }
+
+    // TODO: Validate
+    private fun addCustomMediaPlayerRows(sitePanelColumn: LinearLayout) {
+        sitePanelColumn.addView(activity.sectionHeading("Play custom media in"))
+        for (customMediaPlayer in CustomMediaPlayer.entries) {
+            settingRows.addRow(
+                sitePanelColumn,
+                settingLabel = { customMediaPlayer.settingLabel },
+                settingRowEnd = {
+                    SettingRowEnd.Switch(onOrOffSettingSwitchState(localAppStorage.customMediaPlayer == customMediaPlayer))
+                },
+                onChosen = { localAppStorage.customMediaPlayer = customMediaPlayer },
+            )
+        }
+        // The sign-ins are saved in the account's encrypted secrets, so they need a signed-in account.
+        if (!localAppStorage.isSignedIn) return
+        sitePanelColumn.addView(activity.sectionHeading("Sign-ins"))
+        settingRows.addRow(
+            sitePanelColumn,
+            settingLabel = { "Custom media sign-ins" },
+            settingRowEnd = { SettingRowEnd.Value(customMediaSignInSettings.signInsLabel()) },
+            onChosen = { customMediaSignInSettings.showSignIns() },
+        )
     }
 
     // TODO: Validate

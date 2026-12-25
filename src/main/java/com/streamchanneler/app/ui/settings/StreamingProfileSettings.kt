@@ -4,16 +4,13 @@ package com.streamchanneler.app.ui.settings
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
-import android.graphics.Color
-import android.graphics.Typeface
 import android.text.InputType
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.method.PasswordTransformationMethod
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
+import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import com.streamchanneler.app.data.StreamingProfileChange
+import com.streamchanneler.app.data.secrets.SecretsState
 import com.streamchanneler.app.profiles.P1AccessibilityClickedProfileScreen
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
 import com.streamchanneler.app.profiles.StreamingProfileScreen
@@ -24,19 +21,44 @@ import com.streamchanneler.app.ui.common.textInput
 internal const val HIGHLIGHTED_PROFILE_LABEL = "The highlighted one"
 
 // TODO: Validate
-private const val PROFILE_WARNING_RED_SENTENCES =
-    "Profile names and PINs are not encrypted. They are stored and sent as plain text, and any device signed in " +
-        "to your account can read them."
+private const val PROFILE_ENCRYPTION_NOTE =
+    "Profile names and PINs saved to your account are encrypted on your device with a key made from your account " +
+        "password. Read how they are protected and decide what you are willing to save here."
 
 // TODO: Validate
-private const val PROFILE_WARNING_REST =
-    " Streaming service PINs are not treated as real account security because " +
-        "almost every service lets you remove a forgotten PIN from your account. If a PIN here is the same as one " +
-        "you use for anything that matters, like a credit card, don't save it here, and consider using different " +
-        "PINs for your credit card and your streaming services."
+private const val PROFILE_ENCRYPTION_EXPLANATION_TITLE = "How these are protected"
 
 // TODO: Validate
-private val PROFILE_WARNING_RED = Color.parseColor("#FF2B2B")
+// This says the same as the website's "How these are protected" box, except for where this app stores the key. The
+// website's text is in frontend/src/components/Common/SecretsEncryptionExplanation.tsx.
+private const val PROFILE_ENCRYPTION_EXPLANATION =
+    "• This app encrypts them with AES-256-GCM before it sends them. The Stream Channeler server only stores " +
+        "the encrypted text.\n" +
+        "• The encryption key is a random 256-bit key that is made on your device. The server stores that key only " +
+        "after your device encrypts it with a second key, which your device makes from your account password with " +
+        "PBKDF2-HMAC-SHA256 and 600,000 rounds.\n" +
+        "• The server stores your account password only as a hash. Someone who gets a copy of the database, or an " +
+        "admin who reads it, has to guess your password to read them. A long password that you use nowhere else " +
+        "is what protects them. A short or reused password can be guessed.\n" +
+        "• Your account password is sent to the server when you sign in with it, so that the server can check it. " +
+        "A server that was broken into or changed could keep the password at that moment and use it to read " +
+        "them.\n" +
+        "• This device stores the key until you sign out, encrypted with a key in the Android Keystore that cannot " +
+        "leave the device. While you are signed in, this app can read them.\n" +
+        "• Every device that is signed in to your account can download the encrypted copy. A device can only read " +
+        "it after you enter your account password on it, or enter it when you approve the device's sign-in.\n" +
+        "• Changing your password on the website keeps them. Resetting a forgotten password deletes them, because " +
+        "nothing can open them without the old password, and you enter them again."
+
+// TODO: Validate
+internal const val LOCKED_PROFILE_LABEL = "Locked, select to unlock"
+
+// TODO: Validate
+// The server used to refuse longer PINs and PINs with other characters, so the app checks them now that it cannot.
+private val PROFILE_PIN_PATTERN = Regex("^\\d{1,16}$")
+
+// TODO: Validate
+private const val MAX_PROFILE_NAME_LENGTH = 255
 
 // TODO: Validate
 internal data class SiteStreamingProfile(
@@ -86,13 +108,18 @@ internal fun Context.showSingleInputDialog(
 }
 
 // TODO: Validate
-internal fun Context.streamingProfileWarning(): TextView {
-    val profileWarningText = SpannableString(PROFILE_WARNING_RED_SENTENCES + PROFILE_WARNING_REST)
-    val redSentencesEnd = PROFILE_WARNING_RED_SENTENCES.length
-    profileWarningText.setSpan(ForegroundColorSpan(PROFILE_WARNING_RED), 0, redSentencesEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    profileWarningText.setSpan(StyleSpan(Typeface.BOLD), 0, redSentencesEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    return settingsNote(profileWarningText)
-}
+internal fun Context.streamingProfileWarning(): TextView = settingsNote(PROFILE_ENCRYPTION_NOTE)
+
+// TODO: Validate
+/** Return the settings row that shows how the saved profile names and PINs are protected in a popup. */
+internal fun Context.streamingProfileEncryptionExplanationButton(): Button =
+    settingButton {
+        AlertDialog.Builder(this)
+            .setTitle(PROFILE_ENCRYPTION_EXPLANATION_TITLE)
+            .setMessage(PROFILE_ENCRYPTION_EXPLANATION)
+            .setPositiveButton("OK", null)
+            .show()
+    }.apply { text = PROFILE_ENCRYPTION_EXPLANATION_TITLE }
 
 // TODO: Validate
 internal class StreamingProfileSettings(private val activity: Activity, private val afterProfilesSaved: () -> Unit) {
@@ -111,7 +138,22 @@ internal class StreamingProfileSettings(private val activity: Activity, private 
     }
 
     // TODO: Validate
+    /** True when the app is signed in but cannot open the account's encrypted streaming profiles. */
+    val areAccountProfilesLocked: Boolean
+        get() = app.localAppStorage.isSignedIn && app.localAppStorage.secretsState !is SecretsState.Unlocked
+
+    // TODO: Validate
+    fun unlockAccountProfiles() {
+        activity.showEncryptedSecretsUnlockDialog(afterProfilesSaved)
+    }
+
+    // TODO: Validate
+    fun profilePinLabel(pluginKey: String): String =
+        if (areAccountProfilesLocked) LOCKED_PROFILE_LABEL else hiddenProfilePinLabel(savedProfile(pluginKey).profilePin)
+
+    // TODO: Validate
     fun profileLabel(pluginKey: String, profileScreen: StreamingProfileScreen): String {
+        if (areAccountProfilesLocked) return LOCKED_PROFILE_LABEL
         val savedProfile = savedProfile(pluginKey)
         return when (profileScreen) {
             is P1AccessibilityClickedProfileScreen -> savedProfile.profileName.ifEmpty { HIGHLIGHTED_PROFILE_LABEL }
@@ -125,6 +167,10 @@ internal class StreamingProfileSettings(private val activity: Activity, private 
 
     // TODO: Validate
     fun editProfile(pluginKey: String, profileScreen: StreamingProfileScreen) {
+        if (areAccountProfilesLocked) {
+            unlockAccountProfiles()
+            return
+        }
         when (profileScreen) {
             is P1AccessibilityClickedProfileScreen -> editAccessibilityClickedProfile(pluginKey)
             is P2RemoteButtonProfileScreen -> editRemoteButtonProfile(pluginKey, profileScreen)
@@ -133,6 +179,10 @@ internal class StreamingProfileSettings(private val activity: Activity, private 
 
     // TODO: Validate
     fun editProfilePin(pluginKey: String) {
+        if (areAccountProfilesLocked) {
+            unlockAccountProfiles()
+            return
+        }
         val savedProfile = savedProfile(pluginKey)
         activity.showSingleInputDialog(
             title = "$pluginKey profile PIN",
@@ -146,6 +196,11 @@ internal class StreamingProfileSettings(private val activity: Activity, private 
     // TODO: Validate
     fun saveProfiles(profilesToSave: List<SiteStreamingProfile>) {
         val localAppStorage = app.localAppStorage
+        val profileProblem = profilesToSave.firstNotNullOfOrNull(::streamingProfileProblem)
+        if (profileProblem != null) {
+            AlertDialog.Builder(activity).setMessage(profileProblem).setPositiveButton("OK", null).show()
+            return
+        }
         if (!localAppStorage.isSignedIn) {
             for (profileToSave in profilesToSave) {
                 with(profileToSave) {
@@ -156,31 +211,32 @@ internal class StreamingProfileSettings(private val activity: Activity, private 
             afterProfilesSaved()
             return
         }
-        val profileSaveFailureMessages = mutableListOf<String>()
-        var unfinishedProfileSaveCount = profilesToSave.size
+        app.accountSettings.updateAccountStreamingProfiles(
+            profilesToSave.map { profileToSave ->
+                StreamingProfileChange(
+                    profileToSave.pluginKey,
+                    profileName = profileToSave.profileName.ifEmpty { null },
+                    profileNumber = profileToSave.profileNumber.takeIf { it > 0 },
+                    profilePin = profileToSave.profilePin.ifEmpty { null },
+                )
+            },
+            onSaved = { if (!activity.isFinishing) afterProfilesSaved() },
+            onFailure = { failureMessage ->
+                if (activity.isFinishing) return@updateAccountStreamingProfiles
+                afterProfilesSaved()
+                AlertDialog.Builder(activity).setMessage(failureMessage).setPositiveButton("OK", null).show()
+            },
+        )
+    }
 
-        // TODO: Validate
-        fun finishOneProfileSave() {
-            unfinishedProfileSaveCount -= 1
-            if (unfinishedProfileSaveCount > 0 || activity.isFinishing) return
-            afterProfilesSaved()
-            if (profileSaveFailureMessages.isEmpty()) return
-            AlertDialog.Builder(activity).setMessage(profileSaveFailureMessages.joinToString(" ")).setPositiveButton("OK", null).show()
-        }
-
-        for (profileToSave in profilesToSave) {
-            app.accountSettings.updateAccountStreamingProfile(
-                profileToSave.pluginKey,
-                profileName = profileToSave.profileName.ifEmpty { null },
-                profileNumber = profileToSave.profileNumber.takeIf { it > 0 },
-                profilePin = profileToSave.profilePin.ifEmpty { null },
-                onSaved = { finishOneProfileSave() },
-                onFailure = { failureMessage ->
-                    profileSaveFailureMessages.add(failureMessage)
-                    finishOneProfileSave()
-                },
-            )
-        }
+    // TODO: Validate
+    /** Return why a profile cannot be saved, or null when it can. */
+    private fun streamingProfileProblem(profileToSave: SiteStreamingProfile): String? = when {
+        profileToSave.profilePin.isNotEmpty() && !PROFILE_PIN_PATTERN.matches(profileToSave.profilePin) ->
+            "The ${profileToSave.pluginKey} PIN must be 1 to 16 digits."
+        profileToSave.profileName.length > MAX_PROFILE_NAME_LENGTH ->
+            "The ${profileToSave.pluginKey} profile name must be at most $MAX_PROFILE_NAME_LENGTH characters."
+        else -> null
     }
 
     // TODO: Validate

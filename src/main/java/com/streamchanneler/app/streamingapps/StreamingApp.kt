@@ -16,6 +16,7 @@ data class StreamingApp(
     val packageName: String,
     val isSupportedVersion: (installedVersionName: String) -> Boolean = { true },
     val launchExtras: Map<String, String> = emptyMap(),
+    val launchMimeType: String? = null,
     val appLink: (video: GuideVideo) -> String? = { null },
     val isClosedBeforeOpeningLinks: Boolean = false,
     val isLinkReopenedAfterProfilePicked: Boolean = false,

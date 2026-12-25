@@ -3,6 +3,10 @@ package com.streamchanneler.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.streamchanneler.app.data.secrets.SecretsState
+import com.streamchanneler.app.data.secrets.StoredSecrets
+import com.streamchanneler.app.playback.custommedia.CustomMediaSignIn
+import com.streamchanneler.app.streamingapps.CustomMediaPlayer
 import com.streamchanneler.app.streamingapps.StreamingSiteSettings
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -22,6 +26,9 @@ class LocalAppStorage(context: Context) {
     // TODO: Validate
     private val sharedPreferences =
         context.getSharedPreferences("stream_channeler", Context.MODE_PRIVATE)
+
+    // TODO: Validate
+    val storedSecrets = StoredSecrets(sharedPreferences)
 
     // TODO: Validate
     var accessToken by stringPreference(ACCESS_TOKEN_KEY)
@@ -64,6 +71,9 @@ class LocalAppStorage(context: Context) {
         EpisodeTitleChoice.TMDB_WITH_SOURCE_DIFFERENCES,
         EpisodeTitleChoice.entries,
     )
+
+    // TODO: Validate
+    var customMediaPlayer by enumPreference(CUSTOM_MEDIA_PLAYER_KEY, CustomMediaPlayer.VLC, CustomMediaPlayer.entries)
 
     // TODO: Validate
     var minimumVideoLength by intPreference(MINIMUM_VIDEO_LENGTH_KEY, DEFAULT_MINIMUM_VIDEO_LENGTH)
@@ -111,6 +121,33 @@ class LocalAppStorage(context: Context) {
         get() = SubDubChoice.fromApiValue(jsonObjectPreference(ACCOUNT_USER_KEY).optNullableString("sub_dub_choice"))
 
     // TODO: Validate
+    /** The signed-in user's id exactly as GET /users/me returned it, which the encrypted secrets are bound to. */
+    val signedInUserId: String?
+        get() = if (isSignedIn) jsonObjectPreference(ACCOUNT_USER_KEY).optNullableString("id") else null
+
+    // TODO: Validate
+    /** The signed-in user's decrypted secrets, or that they are locked. Only meaningful while signed in. */
+    val secretsState: SecretsState
+        get() = storedSecrets.secretsState(signedInUserId)
+
+    // TODO: Validate
+    /** The signed-in user's custom media sign-ins, or none when signed out or the encrypted secrets are locked. */
+    val customMediaSignIns: List<CustomMediaSignIn>
+        get() {
+            if (!isSignedIn) return emptyList()
+            val unlockedSecrets = secretsState as? SecretsState.Unlocked ?: return emptyList()
+            val customMediaSignInsJson = unlockedSecrets.secretsJson.optJSONArray("custom_media_sign_ins") ?: return emptyList()
+            return (0 until customMediaSignInsJson.length()).map { signInIndex ->
+                val customMediaSignInJson = customMediaSignInsJson.getJSONObject(signInIndex)
+                CustomMediaSignIn(
+                    webAddressPrefix = customMediaSignInJson.getString("web_address_prefix"),
+                    username = customMediaSignInJson.getString("username"),
+                    password = customMediaSignInJson.getString("password"),
+                )
+            }
+        }
+
+    // TODO: Validate
     fun signOut() {
         sharedPreferences.edit()
             .remove(ACCESS_TOKEN_KEY)
@@ -119,6 +156,7 @@ class LocalAppStorage(context: Context) {
             .putBoolean(HAS_CHOSEN_ANONYMOUS_KEY, false)
             .putString(GUIDE_SCOPE_KEY, GuideScope.PUBLIC.name)
             .apply()
+        storedSecrets.forgetEverything()
     }
 
     // TODO: Validate
@@ -181,14 +219,9 @@ class LocalAppStorage(context: Context) {
     // TODO: Validate
     private fun accountStreamingProfileJson(pluginKey: String): JSONObject? {
         if (!isSignedIn) return null
-        return jsonObjectPreference(ACCOUNT_USER_KEY)
-            .optJSONObject("plugin_key_to_profile")
+        return (secretsState as? SecretsState.Unlocked)?.secretsJson
+            ?.optJSONObject("plugin_key_to_profile")
             ?.optJSONObject(pluginKey)
-    }
-
-    // TODO: Validate
-    fun replaceAccountStreamingProfiles(pluginKeyToProfileJson: JSONObject) {
-        updateAccountUserJson { accountUserJson -> accountUserJson.put("plugin_key_to_profile", pluginKeyToProfileJson) }
     }
 
     // TODO: Validate
@@ -364,6 +397,9 @@ class LocalAppStorage(context: Context) {
 
         // TODO: Validate
         const val EPISODE_TITLE_CHOICE_KEY = "episodeTitleChoice"
+
+        // TODO: Validate
+        const val CUSTOM_MEDIA_PLAYER_KEY = "customMediaPlayer"
 
         // TODO: Validate
         const val GUIDE_DETAILS_HEIGHT_KEY = "guideDetailsHeightPercent"

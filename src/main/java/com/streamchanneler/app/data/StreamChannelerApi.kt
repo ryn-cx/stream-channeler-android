@@ -2,6 +2,9 @@
 package com.streamchanneler.app.data
 
 import com.streamchanneler.app.BuildConfig
+import com.streamchanneler.app.data.secrets.NewSecretVault
+import com.streamchanneler.app.data.secrets.SecretVault
+import com.streamchanneler.app.data.secrets.secretVaultFromJson
 import com.streamchanneler.app.streamingapps.findStreamingSite
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -46,8 +49,16 @@ class StreamChannelerApi(
     }
 
     // TODO: Validate
-    fun requestDeviceSignInCode(): DeviceSignInCode {
-        val deviceCodeJson = JSONObject(sendApiRequest("POST", apiUrl("/login/device-code"), AuthorizationMode.NONE))
+    /** Ask for a sign-in code. The approving browser encrypts the secrets key to [devicePublicKeyBase64]. */
+    fun requestDeviceSignInCode(devicePublicKeyBase64: String): DeviceSignInCode {
+        val deviceCodeJson = JSONObject(
+            sendApiRequest(
+                method = "POST",
+                url = apiUrl("/login/device-code"),
+                authorization = AuthorizationMode.NONE,
+                body = JSONObject().put("public_key", devicePublicKeyBase64).toString(),
+            ),
+        )
         return DeviceSignInCode(
             deviceCode = deviceCodeJson.getString("device_code"),
             userCode = deviceCodeJson.getString("user_code"),
@@ -58,7 +69,7 @@ class StreamChannelerApi(
     }
 
     // TODO: Validate
-    fun exchangeDeviceSignInCode(deviceCode: String): String? {
+    fun exchangeDeviceSignInCode(deviceCode: String): DeviceSignInToken? {
         val deviceTokenJson = JSONObject(
             sendApiRequest(
                 method = "POST",
@@ -67,8 +78,57 @@ class StreamChannelerApi(
                 body = JSONObject().put("device_code", deviceCode).toString(),
             ),
         )
-        return deviceTokenJson.optNullableString("access_token")
+        val accessToken = deviceTokenJson.optNullableString("access_token") ?: return null
+        return DeviceSignInToken(
+            accessToken = accessToken,
+            approverPublicKeyBase64 = deviceTokenJson.optNullableString("approver_public_key"),
+            transferWrappedSecretsKeyBase64 = deviceTokenJson.optNullableString("transfer_wrapped_secrets_key"),
+        )
     }
+
+    // TODO: Validate
+    /** Return the user's encrypted secrets, or null when the user has none yet. */
+    fun fetchSecretVault(): SecretVault? {
+        val responseText = sendApiRequest("GET", apiUrl("/users/me/secret-vault"), AuthorizationMode.REQUIRED)
+        return if (responseText.trim() == "null") null else secretVaultFromJson(JSONObject(responseText))
+    }
+
+    // TODO: Validate
+    /** Store the user's first encrypted secrets. The server checks [currentPassword]. */
+    fun createSecretVault(newSecretVault: NewSecretVault, currentPassword: String): SecretVault =
+        secretVaultFromJson(
+            JSONObject(
+                sendApiRequest(
+                    method = "POST",
+                    url = apiUrl("/users/me/secret-vault"),
+                    authorization = AuthorizationMode.REQUIRED,
+                    body = JSONObject()
+                        .put("key_derivation_iterations", newSecretVault.keyDerivationIterations)
+                        .put("key_derivation_salt", newSecretVault.keyDerivationSaltBase64)
+                        .put("password_wrapped_secrets_key", newSecretVault.passwordWrappedSecretsKeyBase64)
+                        .put("encrypted_secrets", newSecretVault.encryptedSecretsBase64)
+                        .put("current_password", currentPassword)
+                        .toString(),
+                ),
+            ),
+        )
+
+    // TODO: Validate
+    /** Replace the user's encrypted secrets. The server refuses with 409 when [revision] is not the stored one. */
+    fun updateSecretVault(encryptedSecretsBase64: String, revision: Int): SecretVault =
+        secretVaultFromJson(
+            JSONObject(
+                sendApiRequest(
+                    method = "PUT",
+                    url = apiUrl("/users/me/secret-vault"),
+                    authorization = AuthorizationMode.REQUIRED,
+                    body = JSONObject()
+                        .put("encrypted_secrets", encryptedSecretsBase64)
+                        .put("revision", revision)
+                        .toString(),
+                ),
+            ),
+        )
 
     // TODO: Validate
     fun signOutDevice(signedOutAccessToken: String) {
@@ -92,21 +152,6 @@ class StreamChannelerApi(
             authorization = AuthorizationMode.REQUIRED,
             body = channelRefreshSettings.toJson().toString(),
         )
-    }
-
-    // TODO: Validate
-    fun updatePluginProfile(
-        pluginKey: String,
-        profileName: String?,
-        profileNumber: Int?,
-        profilePin: String?,
-    ): JSONObject {
-        val pluginProfileJson = JSONObject()
-            .put("profile_name", profileName ?: JSONObject.NULL)
-            .put("profile_number", profileNumber ?: JSONObject.NULL)
-            .put("pin", profilePin ?: JSONObject.NULL)
-        return updateAccountPreferences(JSONObject().put("plugin_key_to_profile", JSONObject().put(pluginKey, pluginProfileJson)))
-            .getJSONObject("plugin_key_to_profile")
     }
 
     // TODO: Validate

@@ -25,7 +25,9 @@ import com.streamchanneler.app.R
 import com.streamchanneler.app.StreamChannelerApp
 import com.streamchanneler.app.data.ApiException
 import com.streamchanneler.app.data.DeviceSignInCode
+import com.streamchanneler.app.data.DeviceSignInToken
 import com.streamchanneler.app.data.describeLoadError
+import com.streamchanneler.app.data.secrets.SecretVaultCrypto
 import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.ui.common.UiColors
 import com.streamchanneler.app.ui.common.actionButton
@@ -38,6 +40,8 @@ import com.streamchanneler.app.ui.common.textInput
 import com.streamchanneler.app.ui.common.zoomedContext
 import com.streamchanneler.app.ui.guide.GuideActivity
 import java.io.IOException
+import java.security.interfaces.ECPrivateKey
+import java.security.interfaces.ECPublicKey
 import java.util.concurrent.Executors
 
 // TODO: Validate
@@ -48,6 +52,8 @@ class LoginActivity : Activity() {
     private lateinit var codeSignInInstructionsText: TextView
     // TODO: Validate
     private lateinit var userCodeText: TextView
+    // TODO: Validate
+    private lateinit var securityCodeText: TextView
     // TODO: Validate
     private lateinit var usernameInput: EditText
     // TODO: Validate
@@ -112,6 +118,7 @@ class LoginActivity : Activity() {
             letterSpacing = 0.15f
             visibility = View.GONE
         }
+        securityCodeText = centeredTextLabel("", 14f, UiColors.TEXT_MUTED).apply { visibility = View.GONE }
         val passwordSignInHeading = centeredTextLabel("Or sign in with your email and password", 14f, UiColors.TEXT_MUTED)
         usernameInput = textInput("Email", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS).apply {
             imeOptions = EditorInfo.IME_ACTION_NEXT or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -139,6 +146,7 @@ class LoginActivity : Activity() {
             addView(codeSignInButton, fullWidthLayoutParams(20))
             addView(codeSignInInstructionsText, fullWidthLayoutParams(12))
             addView(userCodeText, fullWidthLayoutParams(4))
+            addView(securityCodeText, fullWidthLayoutParams(4))
             addView(passwordSignInHeading, fullWidthLayoutParams(20))
             addView(usernameInput, fullWidthLayoutParams(8))
             addView(passwordInput, fullWidthLayoutParams(10))
@@ -173,6 +181,10 @@ class LoginActivity : Activity() {
             val signInResult = runCatching {
                 saveAccessTokenAndReadDisplayName(app, app.api.logIn(enteredUsername, enteredPassword)) ?: enteredUsername
             }
+            if (signInResult.isSuccess) {
+                runOnUiThread { showStatusMessage("Unlocking your encrypted streaming profiles. This takes a few seconds…", isError = false) }
+                app.encryptedSecrets.unlockAfterPasswordSignIn(enteredPassword)
+            }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 setSigningInWithPassword(false)
@@ -193,19 +205,26 @@ class LoginActivity : Activity() {
         codeSignInInstructionsText.text = "Getting a code…"
         codeSignInInstructionsText.visibility = View.VISIBLE
         userCodeText.visibility = View.GONE
+        securityCodeText.visibility = View.GONE
         val app = streamChannelerApp
         codeSignInExecutor.execute {
+            // Each sign-in code gets its own key pair. The approving browser encrypts the secrets key to its public key.
+            val deviceKeyPair = SecretVaultCrypto.newDeviceKeyPair()
+            val devicePublicKeyBase64 = SecretVaultCrypto.rawPublicKeyBase64(deviceKeyPair.public as ECPublicKey)
             val deviceSignInCode = try {
-                app.api.requestDeviceSignInCode()
+                app.api.requestDeviceSignInCode(devicePublicKeyBase64)
             } catch (codeRequestError: Exception) {
                 showCodeSignInFailure(codeSignInAttempt, "Couldn't get a sign-in code: ${describeLoadError(codeRequestError)}.")
                 return@execute
             }
-            runIfCodeSignInAttemptIsCurrent(codeSignInAttempt) { showSignInCode(deviceSignInCode) }
+            val deviceSecurityCode = SecretVaultCrypto.deviceSecurityCode(devicePublicKeyBase64)
+            runIfCodeSignInAttemptIsCurrent(codeSignInAttempt) { showSignInCode(deviceSignInCode, deviceSecurityCode) }
             val signedInDisplayName = try {
-                val enteredCodeAccessToken =
+                val enteredCodeSignInToken =
                     waitForCodeToBeEntered(app, deviceSignInCode, codeSignInAttempt) ?: return@execute
-                saveAccessTokenAndReadDisplayName(app, enteredCodeAccessToken)
+                saveAccessTokenAndReadDisplayName(app, enteredCodeSignInToken.accessToken).also {
+                    app.encryptedSecrets.storeSecretsKeyFromDeviceSignIn(deviceKeyPair.private as ECPrivateKey, enteredCodeSignInToken)
+                }
             } catch (_: InterruptedException) {
                 return@execute
             } catch (codeCheckError: Exception) {
@@ -224,12 +243,12 @@ class LoginActivity : Activity() {
         app: StreamChannelerApp,
         deviceSignInCode: DeviceSignInCode,
         codeSignInAttempt: Int,
-    ): String? {
+    ): DeviceSignInToken? {
         val codeExpiresAt = SystemClock.elapsedRealtime() + deviceSignInCode.expiresIn * 1000L
         while (SystemClock.elapsedRealtime() < codeExpiresAt) {
             Thread.sleep(deviceSignInCode.pollInterval * 1000L)
             if (codeSignInAttempt != currentCodeSignInAttempt) return null
-            val accessToken = try {
+            val deviceSignInToken = try {
                 app.api.exchangeDeviceSignInCode(deviceSignInCode.deviceCode)
             } catch (codeCheckError: ApiException) {
                 if (codeCheckError.statusCode in 400..499) throw codeCheckError
@@ -237,20 +256,22 @@ class LoginActivity : Activity() {
             } catch (_: IOException) {
                 null
             }
-            if (accessToken == null) continue
+            if (deviceSignInToken == null) continue
             if (codeSignInAttempt != currentCodeSignInAttempt) return null
-            return accessToken
+            return deviceSignInToken
         }
         showCodeSignInFailure(codeSignInAttempt, "The code expired. Select $CODE_SIGN_IN_BUTTON_LABEL to get a new one.")
         return null
     }
 
     // TODO: Validate
-    private fun showSignInCode(deviceSignInCode: DeviceSignInCode) {
+    private fun showSignInCode(deviceSignInCode: DeviceSignInCode, deviceSecurityCode: String) {
         val verificationAddress = deviceSignInCode.verificationUri.removePrefix("https://").removePrefix("http://")
         codeSignInInstructionsText.text = "On your phone or computer, go to $verificationAddress and enter this code:"
         userCodeText.text = deviceSignInCode.userCode
         userCodeText.visibility = View.VISIBLE
+        securityCodeText.text = "Security code: $deviceSecurityCode. Check that the website shows the same code."
+        securityCodeText.visibility = View.VISIBLE
         codeSignInButton.text = "Get a new code"
     }
 
@@ -280,6 +301,7 @@ class LoginActivity : Activity() {
     private fun hideSignInCode() {
         codeSignInInstructionsText.visibility = View.GONE
         userCodeText.visibility = View.GONE
+        securityCodeText.visibility = View.GONE
         codeSignInButton.text = CODE_SIGN_IN_BUTTON_LABEL
     }
 

@@ -210,6 +210,17 @@ data class DeviceSignInCode(
 )
 
 // TODO: Validate
+/**
+ * The sign-in that a device gets once its code is approved. The two secrets key values are set only when the
+ * approving browser had the user's secrets key and encrypted it to this device's key pair.
+ */
+data class DeviceSignInToken(
+    val accessToken: String,
+    val approverPublicKeyBase64: String?,
+    val transferWrappedSecretsKeyBase64: String?,
+)
+
+// TODO: Validate
 data class ChannelRefreshSettings(
     val refreshesEpisodesAutomatically: Boolean?,
     val shufflesEpisodesAutomatically: Boolean?,

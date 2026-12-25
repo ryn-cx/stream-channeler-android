@@ -8,7 +8,11 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import com.streamchanneler.app.data.GuideVideo
+import com.streamchanneler.app.playback.custommedia.CustomMediaVideos
+import com.streamchanneler.app.streamChannelerApp
 import com.streamchanneler.app.streamingapps.StreamingApp
+import com.streamchanneler.app.streamingapps.customMediaLinkWithSignIn
+import com.streamchanneler.app.streamingapps.customMediaSite
 import com.streamchanneler.app.streamingapps.findStreamingSite
 
 // TODO: Validate
@@ -35,7 +39,9 @@ object StreamingAppLauncher {
             findStreamingSite(video)
                 // The is only possible if the user is using an old version of the app that does not support a new
                 // plugin that was added to the backend.
-                ?: return playVideoResult.Failed("This version of the app does not support the URL $video.url")
+                ?: return playVideoResult.Failed("This version of the app does not support the URL ${video.url}")
+
+        if (streamingSite === customMediaSite) return playCustomMediaVideo(context, video)
 
         val installedStreamingApp = streamingSite.apps.firstOrNull { it.isInstalled(context.packageManager) }
             ?: return playVideoResult.Failed("Install ${streamingSite.pluginKey} to play this video.")
@@ -45,12 +51,30 @@ object StreamingAppLauncher {
     }
 
     // TODO: Validate
+    /** Opens a custom media video in the player chosen in the settings, instead of the first installed player. */
+    private fun playCustomMediaVideo(context: Context, video: GuideVideo): playVideoResult {
+        val customMediaPlayer = context.streamChannelerApp.localAppStorage.customMediaPlayer
+        val customMediaPlayerApp = customMediaPlayer.streamingApp
+            ?: return playVideoResult.Failed("${customMediaPlayer.settingLabel} can only play https links.")
+        // Only http and https links are given to a player. A path such as "D:\Videos\Movie.mkv" is on another device.
+        if (!CustomMediaVideos.isWebAddress(video.url)) {
+            return playVideoResult.Failed("This custom media file is not saved as an http or https link.")
+        }
+        if (!customMediaPlayerApp.isInstalled(context.packageManager)) {
+            return playVideoResult.Failed("Install ${customMediaPlayer.settingLabel} to play this video.")
+        }
+        val customMediaSignIns = context.streamChannelerApp.localAppStorage.customMediaSignIns
+        return playVideoInApp(context, customMediaPlayerApp, video, customMediaLinkWithSignIn(video, customMediaSignIns))
+            ?: playVideoResult.Failed("${customMediaPlayer.settingLabel} could not open this video.")
+    }
+
+    // TODO: Validate
     private fun playVideoInApp(
         context: Context,
         installedStreamingApp: StreamingApp,
         video: GuideVideo,
+        videoAppLink: String? = installedStreamingApp.appLink(video),
     ): playVideoResult.Launched? {
-        val videoAppLink = installedStreamingApp.appLink(video)
         val isAppLinkIntentUrl = videoAppLink?.startsWith("intent:") == true
         if (videoAppLink != null && isAppLinkIntentUrl) {
             launchAppIntentUrl(context, videoAppLink, installedStreamingApp)?.let { launchedPackageName ->
@@ -64,7 +88,9 @@ object StreamingAppLauncher {
             context.getSystemService(ActivityManager::class.java).killBackgroundProcesses(installedPackageName)
             Log.i(TAG, "Closed $installedPackageName so it starts fresh with the link")
         }
-        if (!startActivityLoggingRefusals(context, appIntent, installedPackageName, videoUri.toString())) return null
+        // A custom media link can have the user's custom media password in it, which must not be written to the log.
+        val loggedVideoLink = videoUri.encodedUserInfo?.let { videoUri.toString().replaceFirst("$it@", "") } ?: videoUri.toString()
+        if (!startActivityLoggingRefusals(context, appIntent, installedPackageName, loggedVideoLink)) return null
         return playVideoResult.Launched(installedPackageName, installedStreamingApp)
     }
 
@@ -100,7 +126,8 @@ object StreamingAppLauncher {
 
     // TODO: Validate
     private fun viewIntent(videoUri: Uri, streamingApp: StreamingApp): Intent =
-        Intent(Intent.ACTION_VIEW, videoUri)
+        Intent(Intent.ACTION_VIEW)
+            .setDataAndType(videoUri, streamingApp.launchMimeType)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .apply { streamingApp.launchExtras.forEach { (extraName, extraValue) -> putExtra(extraName, extraValue) } }
 }
