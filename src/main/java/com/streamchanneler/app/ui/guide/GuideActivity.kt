@@ -926,7 +926,11 @@ class GuideActivity :
 
     // TODO: Validate
     private fun openChannelBrowse(channel: GuideChannel) {
-        channelBrowseView.show(channel, app.localAppStorage.episodeTitleChoice)
+        channelBrowseView.show(
+            channel,
+            app.localAppStorage.episodeTitleChoice,
+            showsRefreshEpisodesButton = app.localAppStorage.isSignedIn,
+        )
     }
 
     // TODO: Validate
@@ -948,6 +952,16 @@ class GuideActivity :
     // TODO: Validate
     override fun onBrowsedVideosNearEnd(channel: GuideChannel) {
         app.guideRepository.loadMoreVideos(channel.id)
+    }
+
+    // TODO: Validate
+    override fun onBrowsedChannelShuffleEpisodesChosen(channel: GuideChannel) {
+        app.guideRepository.resortChannels(listOf(channel.id))
+    }
+
+    // TODO: Validate
+    override fun onBrowsedChannelRefreshEpisodesChosen(channel: GuideChannel) {
+        app.guideRepository.checkChannelsForNewEpisodes(listOf(channel.id))
     }
 
     // TODO: Validate

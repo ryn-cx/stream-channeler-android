@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -28,6 +29,7 @@ import com.streamchanneler.app.data.shownDurationOf
 import com.streamchanneler.app.ui.common.ImageLoader
 import com.streamchanneler.app.ui.common.SourceFaviconImageView
 import com.streamchanneler.app.ui.common.UiColors
+import com.streamchanneler.app.ui.common.actionButton
 import com.streamchanneler.app.ui.common.dp
 import com.streamchanneler.app.ui.common.dpFloat
 import com.streamchanneler.app.ui.common.roundedBackground
@@ -60,6 +62,12 @@ class ChannelBrowseView(
 
         // TODO: Validate
         fun onBrowsedVideosNearEnd(channel: GuideChannel)
+
+        // TODO: Validate
+        fun onBrowsedChannelShuffleEpisodesChosen(channel: GuideChannel)
+
+        // TODO: Validate
+        fun onBrowsedChannelRefreshEpisodesChosen(channel: GuideChannel)
     }
 
     // TODO: Validate
@@ -74,6 +82,25 @@ class ChannelBrowseView(
 
     // TODO: Validate
     private val channelAuthorText = singleLineText(context, 14f, UiColors.TEXT_MUTED)
+
+    // TODO: Validate
+    private val shuffleEpisodesButton: Button = context.actionButton("Shuffle Episodes") {
+        shownChannel?.let(listener::onBrowsedChannelShuffleEpisodesChosen)
+    }
+
+    // TODO: Validate
+    private val refreshEpisodesButton: Button = context.actionButton("Refresh Episodes") {
+        shownChannel?.let(listener::onBrowsedChannelRefreshEpisodesChosen)
+    }
+
+    // TODO: Validate
+    private val channelActionButtonRow = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        for (channelActionButton in listOf(shuffleEpisodesButton, refreshEpisodesButton)) {
+            addView(channelActionButton, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = context.dp(8) })
+        }
+    }
 
     // TODO: Validate
     private val episodeRowsAdapter = EpisodeRowsAdapter()
@@ -96,14 +123,20 @@ class ChannelBrowseView(
         addView(channelNameText, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(
             channelAuthorText,
-            LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, context.dp(4), 0, context.dp(16)) },
+            LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, context.dp(4), 0, context.dp(12)) },
+        )
+        addView(
+            channelActionButtonRow,
+            LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, 0, 0, context.dp(16)) },
         )
         addView(episodeRowsList, LayoutParams(MATCH_PARENT, 0, 1f))
     }
 
     // TODO: Validate
-    fun show(channel: GuideChannel, shownEpisodeTitleChoice: EpisodeTitleChoice) {
+    fun show(channel: GuideChannel, shownEpisodeTitleChoice: EpisodeTitleChoice, showsRefreshEpisodesButton: Boolean) {
         shownChannel = null
+        // Refreshing a channel's episodes needs an account, like the guide's channel menu.
+        refreshEpisodesButton.visibility = if (showsRefreshEpisodesButton) View.VISIBLE else View.GONE
         showChannel(channel, shownEpisodeTitleChoice)
         visibility = View.VISIBLE
         episodeRowsList.scrollToPosition(0)
@@ -133,7 +166,8 @@ class ChannelBrowseView(
      * Moves focus up or down one row itself instead of leaving it to the focus search. When up or down is held, the
      * focus search can look for the next row before it is laid out, find nothing, and leave focus on a row that has
      * scrolled off the screen. Here the next row is scrolled to first when it is not laid out yet, and focused once it
-     * is.
+     * is. Up from the first row focuses the channel's buttons above the rows, and down from those buttons focuses the
+     * first row on the screen.
      *
      * TODO: Warning: This docstring was AI generated.
      */
@@ -145,11 +179,17 @@ class ChannelBrowseView(
         }
         if (visibility != View.VISIBLE) return super.dispatchKeyEvent(event)
         if (event.action != KeyEvent.ACTION_DOWN) return true
+        val isChannelActionButtonFocused = channelActionButtonRow.hasFocus()
+        if (isChannelActionButtonFocused && rowStep < 0) return true
         val focusedRowView = episodeRowsList.focusedChild
         val focusedRowIndex = focusedRowView?.let(episodeRowsList::getChildAdapterPosition) ?: RecyclerView.NO_POSITION
+        if (focusedRowIndex == 0 && rowStep < 0) {
+            shuffleEpisodesButton.requestFocus()
+            return true
+        }
         val lastRowIndex = episodeRowsAdapter.itemCount - 1
         if (lastRowIndex < 0) return true
-        val nextFocusedRowIndex = if (focusedRowIndex == RecyclerView.NO_POSITION) {
+        val nextFocusedRowIndex = if (isChannelActionButtonFocused || focusedRowIndex == RecyclerView.NO_POSITION) {
             // Focus was lost, so it comes back on the first row that is on the screen.
             (episodeRowsList.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition().coerceAtLeast(0)
         } else {
