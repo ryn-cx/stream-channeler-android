@@ -153,6 +153,31 @@ data class GuideVideosPage(
     val hasMoreVideos: Boolean,
 )
 
+// TODO: Validate
+/** A saved channel order that a browsed channel's episodes can be shown in. */
+data class ChannelOrderChoice(
+    val id: String,
+    val name: String?,
+    val icon: String?,
+) {
+    // TODO: Validate
+    /** The order's icon and name, the way the reorder menu and the browse view show it. */
+    val label: String
+        get() {
+            val channelOrderName = name ?: "Untitled order"
+            return if (icon == null) channelOrderName else "$icon $channelOrderName"
+        }
+
+    companion object {
+        // TODO: Validate
+        fun fromJson(channelOrderJson: JSONObject): ChannelOrderChoice = ChannelOrderChoice(
+            id = channelOrderJson.getString("id"),
+            name = channelOrderJson.optNullableString("name"),
+            icon = channelOrderJson.optNullableString("icon"),
+        )
+    }
+}
+
 
 // TODO: Validate
 data class ChannelListItem(

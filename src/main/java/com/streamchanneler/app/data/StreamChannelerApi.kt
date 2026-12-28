@@ -293,6 +293,52 @@ class StreamChannelerApi(
     }
 
     // TODO: Validate
+    /**
+     * Returns a page of a channel's episodes in the given channel order instead of the channel's default order. The
+     * server keeps this order apart from the default one, so the guide's episodes do not change.
+     */
+    fun fetchChannelVideosInChannelOrder(
+        channelId: String,
+        channelOrderId: String,
+        episodeSeed: Int?,
+        videoOffset: Int,
+        videoLimit: Int,
+    ): GuideVideosPage {
+        val query = listOfNotNull(
+            "orderPresetId" to channelOrderId,
+            "limit" to videoLimit.toString(),
+            "offset" to videoOffset.toString(),
+            episodeSeed?.let { "randomSeed" to it.toString() },
+            "userCurrentTime" to OffsetDateTime.now().format(USER_CURRENT_TIME_FORMATTER),
+        )
+        val channelEpisodesJson = JSONObject(
+            sendApiRequest(
+                "GET",
+                apiUrl("/channels/${urlEncoded(channelId)}/episodes", query),
+                AuthorizationMode.OPTIONAL,
+            ),
+        )
+        return parseGuideVideosPage(channelEpisodesJson)
+    }
+
+    // TODO: Validate
+    /** Returns the website's suggested channel orders. The request does not need a signed-in account. */
+    fun fetchFeaturedChannelOrders(): List<ChannelOrderChoice> =
+        JSONArray(sendApiRequest("GET", apiUrl("/channel-orders/featured"), AuthorizationMode.NONE))
+            .toJsonObjectList()
+            .map(ChannelOrderChoice::fromJson)
+
+    // TODO: Validate
+    /** Returns the channel orders the signed-in user saved, oldest first. */
+    fun fetchOwnedChannelOrders(): List<ChannelOrderChoice> {
+        val query = listOf("scope" to "owned", "limit" to OWNED_CHANNEL_ORDER_LIMIT.toString())
+        val ownedChannelOrdersJson = JSONObject(
+            sendApiRequest("GET", apiUrl("/channel-orders", query), AuthorizationMode.REQUIRED),
+        )
+        return ownedChannelOrdersJson.getJSONArray("data").toJsonObjectList().map(ChannelOrderChoice::fromJson)
+    }
+
+    // TODO: Validate
     private fun parseGuideVideosPage(channelEpisodesJson: JSONObject): GuideVideosPage {
         val episodesJson = channelEpisodesJson.getJSONArray("episodes")
         val seasonIdToSeasonJson = channelEpisodesJson.getJSONObject("seasons")
@@ -640,6 +686,9 @@ class StreamChannelerApi(
         private const val WEBSITE_ASSETS_PATH = "/assets/"
         // TODO: Validate
         private const val GUIDE_VIDEO_LIMIT = 20
+
+        // The most saved channel orders read at once. Users save far fewer than this.
+        private const val OWNED_CHANNEL_ORDER_LIMIT = 100
         // TODO: Validate
         private val USER_CURRENT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
         // TODO: Validate

@@ -67,6 +67,9 @@ class ChannelBrowseView(
         fun onBrowsedChannelShuffleEpisodesChosen(channel: GuideChannel)
 
         // TODO: Validate
+        fun onBrowsedChannelReorderEpisodesChosen(channel: GuideChannel)
+
+        // TODO: Validate
         fun onBrowsedChannelRefreshEpisodesChosen(channel: GuideChannel)
     }
 
@@ -84,8 +87,19 @@ class ChannelBrowseView(
     private val channelAuthorText = singleLineText(context, 14f, UiColors.TEXT_MUTED)
 
     // TODO: Validate
+    private val channelOrderText = singleLineText(context, 14f, UiColors.TEXT).apply {
+        setTypeface(typeface, Typeface.BOLD)
+        visibility = View.GONE
+    }
+
+    // TODO: Validate
     private val shuffleEpisodesButton: Button = context.actionButton("Shuffle Episodes") {
         shownChannel?.let(listener::onBrowsedChannelShuffleEpisodesChosen)
+    }
+
+    // TODO: Validate
+    private val reorderEpisodesButton: Button = context.actionButton("Reorder Episodes") {
+        shownChannel?.let(listener::onBrowsedChannelReorderEpisodesChosen)
     }
 
     // TODO: Validate
@@ -97,7 +111,7 @@ class ChannelBrowseView(
     private val channelActionButtonRow = LinearLayout(context).apply {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        for (channelActionButton in listOf(shuffleEpisodesButton, refreshEpisodesButton)) {
+        for (channelActionButton in listOf(shuffleEpisodesButton, refreshEpisodesButton, reorderEpisodesButton)) {
             addView(channelActionButton, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = context.dp(8) })
         }
     }
@@ -125,6 +139,11 @@ class ChannelBrowseView(
             channelAuthorText,
             LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, context.dp(4), 0, context.dp(12)) },
         )
+        // The author line's bottom margin already separates the header from the buttons, so this line sits up against it.
+        addView(
+            channelOrderText,
+            LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, -context.dp(8), 0, context.dp(12)) },
+        )
         addView(
             channelActionButtonRow,
             LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, 0, 0, context.dp(16)) },
@@ -135,6 +154,7 @@ class ChannelBrowseView(
     // TODO: Validate
     fun show(channel: GuideChannel, shownEpisodeTitleChoice: EpisodeTitleChoice, showsRefreshEpisodesButton: Boolean) {
         shownChannel = null
+        showChannelOrderLabel(null)
         // Refreshing a channel's episodes needs an account, like the guide's channel menu.
         refreshEpisodesButton.visibility = if (showsRefreshEpisodesButton) View.VISIBLE else View.GONE
         showChannel(channel, shownEpisodeTitleChoice)
@@ -147,7 +167,15 @@ class ChannelBrowseView(
     fun hide() {
         visibility = View.GONE
         shownChannel = null
+        showChannelOrderLabel(null)
         episodeRowsAdapter.showVideos(emptyList())
+    }
+
+    // TODO: Validate
+    /** Shows which channel order the episodes are in, or hides the line while they are in the channel's default order. */
+    fun showChannelOrderLabel(channelOrderLabel: String?) {
+        channelOrderText.text = channelOrderLabel?.let { "In $it order" }.orEmpty()
+        channelOrderText.visibility = if (channelOrderLabel == null) View.GONE else View.VISIBLE
     }
 
     // TODO: Validate

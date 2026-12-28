@@ -505,6 +505,13 @@ class GuideRepository(
         if (localAppStorage.isSignedIn) null else localAppStorage.loadLocalSeeds()
 
     // TODO: Validate
+    /**
+     * Returns the episode seed the guide sends for the channel's episodes, or null when the server reads the signed-in
+     * user's stored seed instead.
+     */
+    fun episodeSeedToSend(channelId: String): Int? = orderSeedsToSend()?.channelEpisodeSeed(channelId)
+
+    // TODO: Validate
     fun resortChannels(channelIds: List<String>) {
         val isSignedIn = localAppStorage.isSignedIn
         runChannelEpisodesAction(channelIds, ChannelEpisodesAction.RESORT) { channelsToResort ->

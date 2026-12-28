@@ -25,7 +25,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
+import com.streamchanneler.app.data.BrowsedChannelOrder
 import com.streamchanneler.app.data.ChannelEpisodesAction
+import com.streamchanneler.app.data.ChannelOrderChoice
 import com.streamchanneler.app.data.ChannelRefreshSettings
 import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.GuideChannel
@@ -33,6 +35,7 @@ import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.data.GuideRepository
 import com.streamchanneler.app.data.GuideScope
 import com.streamchanneler.app.data.PagedChannelList
+import com.streamchanneler.app.data.describeLoadError
 import com.streamchanneler.app.data.nextPlayableVideo
 import com.streamchanneler.app.playback.ActivePlayback
 import com.streamchanneler.app.playback.PlaybackMonitor
@@ -55,7 +58,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // TODO: Validate
 private class ActionMenuItem(val label: String, val onChosen: () -> Unit)
@@ -117,6 +122,9 @@ class GuideActivity :
     private lateinit var detailPanel: GuideDetailPanel
     // TODO: Validate
     private lateinit var channelBrowseView: ChannelBrowseView
+    // TODO: Validate
+    /** The order the browsed channel's episodes are shown in, or null while they are in the channel's default order. */
+    private var browsedChannelOrder: BrowsedChannelOrder? = null
     // TODO: Validate
     private lateinit var permissionWarnings: GuidePermissionWarnings
     // TODO: Validate
@@ -430,14 +438,7 @@ class GuideActivity :
         renderGuideLoadProblems(hasGuideRows = guideRows.isNotEmpty())
         showSignInExpiredDialogOnce()
 
-        channelBrowseView.shownChannel?.let { browsedChannel ->
-            val latestBrowsedChannel = guideRepository.findChannel(browsedChannel.id)
-            when {
-                latestBrowsedChannel == null -> closeChannelBrowse()
-                latestBrowsedChannel != browsedChannel ->
-                    channelBrowseView.showChannel(latestBrowsedChannel, guideScheduleSettings.episodeTitleChoice)
-            }
-        }
+        showLatestBrowsedChannel()
 
         if (!hasAppliedInitialFocus && guideRows.isNotEmpty()) {
             hasAppliedInitialFocus = true
@@ -926,6 +927,7 @@ class GuideActivity :
 
     // TODO: Validate
     private fun openChannelBrowse(channel: GuideChannel) {
+        stopBrowsedChannelOrder()
         channelBrowseView.show(
             channel,
             app.localAppStorage.episodeTitleChoice,
@@ -934,9 +936,116 @@ class GuideActivity :
     }
 
     // TODO: Validate
+    /** Closes the browse view and drops its chosen order, so the channel opens in its default order next time. */
     private fun closeChannelBrowse() {
+        stopBrowsedChannelOrder()
         channelBrowseView.hide()
         guideGridView.requestFocus()
+    }
+
+    // TODO: Validate
+    private fun stopBrowsedChannelOrder() {
+        browsedChannelOrder?.stop()
+        browsedChannelOrder = null
+    }
+
+    // TODO: Validate
+    /**
+     * Shows the browsed channel with the guide's latest channel details. Its episodes are the guide's, or the chosen
+     * order's episodes while an order is chosen. Closes the browse view when the guide no longer has the channel.
+     */
+    private fun showLatestBrowsedChannel() {
+        val browsedChannel = channelBrowseView.shownChannel ?: return
+        val latestBrowsedChannel = app.guideRepository.findChannel(browsedChannel.id)
+        if (latestBrowsedChannel == null) {
+            closeChannelBrowse()
+            return
+        }
+        val shownBrowsedChannel = browsedChannelOrder?.let { chosenBrowsedChannelOrder ->
+            chosenBrowsedChannelOrder.updateWatchStates(latestBrowsedChannel.videos)
+            latestBrowsedChannel.copy(
+                videos = chosenBrowsedChannelOrder.videos,
+                hasMoreVideos = chosenBrowsedChannelOrder.hasMoreVideos,
+            )
+        } ?: latestBrowsedChannel
+        if (shownBrowsedChannel != browsedChannel) {
+            channelBrowseView.showChannel(shownBrowsedChannel, app.localAppStorage.episodeTitleChoice)
+        }
+    }
+
+    // TODO: Validate
+    /**
+     * Shows a menu of the website's suggested channel orders and, when signed in, the user's saved channel orders. The
+     * chosen order is only used for the browse view's episodes.
+     */
+    private fun showChannelOrderMenu(channel: GuideChannel) {
+        val api = app.api
+        val isSignedIn = app.localAppStorage.isSignedIn
+        guideActivityScope.launch {
+            val (featuredChannelOrders, ownedChannelOrders) = try {
+                withContext(Dispatchers.IO) {
+                    val featuredChannelOrdersLoad = async { api.fetchFeaturedChannelOrders() }
+                    val ownedChannelOrdersLoad = async { if (isSignedIn) api.fetchOwnedChannelOrders() else emptyList() }
+                    featuredChannelOrdersLoad.await() to ownedChannelOrdersLoad.await()
+                }
+            } catch (channelOrdersError: Exception) {
+                showErrorPopup("Couldn't load the channel orders: ${describeLoadError(channelOrdersError)}.")
+                return@launch
+            }
+            // The browse view may have closed or moved to another channel while the orders loaded.
+            if (channelBrowseView.shownChannel?.id != channel.id) return@launch
+            val chosenChannelOrderId = browsedChannelOrder?.channelOrder?.id
+            // TODO: Validate
+            fun markedLabel(menuLabel: String, isChosen: Boolean) = if (isChosen) "$menuLabel ✓" else menuLabel
+            val channelOrderMenuItems = buildList {
+                add(
+                    ActionMenuItem(markedLabel("Channel's Default Order", chosenChannelOrderId == null)) {
+                        showBrowsedChannelInDefaultOrder()
+                    },
+                )
+                for (ownedChannelOrder in ownedChannelOrders) {
+                    add(
+                        ActionMenuItem(markedLabel(ownedChannelOrder.label, ownedChannelOrder.id == chosenChannelOrderId)) {
+                            showBrowsedChannelInChannelOrder(channel, ownedChannelOrder)
+                        },
+                    )
+                }
+                for (featuredChannelOrder in featuredChannelOrders) {
+                    add(
+                        ActionMenuItem(markedLabel(featuredChannelOrder.label, featuredChannelOrder.id == chosenChannelOrderId)) {
+                            showBrowsedChannelInChannelOrder(channel, featuredChannelOrder)
+                        },
+                    )
+                }
+            }
+            showActionMenu("Reorder Episodes", channelOrderMenuItems)
+        }
+    }
+
+    // TODO: Validate
+    private fun showBrowsedChannelInDefaultOrder() {
+        if (browsedChannelOrder == null) return
+        stopBrowsedChannelOrder()
+        channelBrowseView.showChannelOrderLabel(null)
+        showLatestBrowsedChannel()
+    }
+
+    // TODO: Validate
+    /** Loads the browsed channel's episodes in the chosen order. The guide keeps the channel's default order. */
+    private fun showBrowsedChannelInChannelOrder(channel: GuideChannel, chosenChannelOrder: ChannelOrderChoice) {
+        if (channelBrowseView.shownChannel?.id != channel.id) return
+        stopBrowsedChannelOrder()
+        browsedChannelOrder = BrowsedChannelOrder(
+            api = app.api,
+            mainThreadScope = guideActivityScope,
+            channelId = channel.id,
+            channelOrder = chosenChannelOrder,
+            episodeSeed = app.guideRepository.episodeSeedToSend(channel.id),
+            readWatchedEpisodeIds = { app.localAppStorage.readWatchedEpisodeIds() },
+            onVideosChanged = ::showLatestBrowsedChannel,
+            onLoadFailed = ::showErrorPopup,
+        ).also(BrowsedChannelOrder::reload)
+        channelBrowseView.showChannelOrderLabel(chosenChannelOrder.label)
     }
 
     // TODO: Validate
@@ -951,17 +1060,32 @@ class GuideActivity :
 
     // TODO: Validate
     override fun onBrowsedVideosNearEnd(channel: GuideChannel) {
+        browsedChannelOrder?.let { chosenBrowsedChannelOrder ->
+            chosenBrowsedChannelOrder.loadMore()
+            return
+        }
         app.guideRepository.loadMoreVideos(channel.id)
     }
 
     // TODO: Validate
     override fun onBrowsedChannelShuffleEpisodesChosen(channel: GuideChannel) {
+        // A chosen order is only shown in the browse view, so shuffling it leaves the guide's order as it was.
+        browsedChannelOrder?.let { chosenBrowsedChannelOrder ->
+            chosenBrowsedChannelOrder.shuffle()
+            return
+        }
         app.guideRepository.resortChannels(listOf(channel.id))
+    }
+
+    // TODO: Validate
+    override fun onBrowsedChannelReorderEpisodesChosen(channel: GuideChannel) {
+        showChannelOrderMenu(channel)
     }
 
     // TODO: Validate
     override fun onBrowsedChannelRefreshEpisodesChosen(channel: GuideChannel) {
         app.guideRepository.checkChannelsForNewEpisodes(listOf(channel.id))
+        browsedChannelOrder?.checkForNewEpisodes()
     }
 
     // TODO: Validate
