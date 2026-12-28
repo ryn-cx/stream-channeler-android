@@ -189,7 +189,6 @@ data class ChannelListItem(
     val customChannelNumber: Double?,
     val imageId: String?,
     val authorUsername: String?,
-    val bundledVideosPage: GuideVideosPage?,
 )
 
 // TODO: Validate

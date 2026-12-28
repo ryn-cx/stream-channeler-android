@@ -230,7 +230,6 @@ class StreamChannelerApi(
         limit: Int,
         channelOrderSeed: Int?,
         runsAutomaticRefresh: Boolean = false,
-        includesVideos: Boolean = true,
     ): List<ChannelListItem> {
         val scope = channelListQuery.scope
         val minimumTitleAndEpisodeCount = if (scope == GuideScope.PUBLIC) "1" else "0"
@@ -249,16 +248,12 @@ class StreamChannelerApi(
         )
         val authorization =
             if (scope == GuideScope.PUBLIC) AuthorizationMode.OPTIONAL else AuthorizationMode.REQUIRED
-        val channelListPath = if (includesVideos) "/channels/with-episodes" else "/channels"
-        val responseJson = JSONObject(sendApiRequest("GET", apiUrl(channelListPath, query), authorization))
-        val channelIdToEpisodesJson = if (includesVideos) responseJson.getJSONObject("episodes") else JSONObject()
-        return responseJson.getJSONArray("data").toJsonObjectList().map { channelJson ->
-            parseChannelListItem(channelJson, channelIdToEpisodesJson.optJSONObject(channelJson.getString("id")))
-        }
+        val responseJson = JSONObject(sendApiRequest("GET", apiUrl("/channels", query), authorization))
+        return responseJson.getJSONArray("data").toJsonObjectList().map(::parseChannelListItem)
     }
 
     // TODO: Validate
-    private fun parseChannelListItem(channelJson: JSONObject, channelEpisodesJson: JSONObject?): ChannelListItem =
+    private fun parseChannelListItem(channelJson: JSONObject): ChannelListItem =
         ChannelListItem(
             id = channelJson.getString("id"),
             name = channelJson.optNullableString("name"),
@@ -268,8 +263,24 @@ class StreamChannelerApi(
             customChannelNumber = channelJson.optNullableDouble("custom_channel_number"),
             imageId = channelJson.optNullableString("image_id"),
             authorUsername = channelJson.optNullableString("username"),
-            bundledVideosPage = channelEpisodesJson?.let(::parseGuideVideosPage),
         )
+
+    // TODO: Validate
+    /**
+     * Returns the first page of each channel's episodes by channel id, without the channels the server could not order.
+     * The server uses the signed-in user's stored episode seeds when no seeds are given.
+     */
+    fun fetchVideosOfChannels(channelIds: List<String>, episodeSeeds: List<Int>?): Map<String, GuideVideosPage> {
+        val query = channelIds.map { "channel_ids" to it } +
+            episodeSeeds.orEmpty().map { "episode_seeds" to it.toString() }
+        val responseJson = JSONObject(
+            sendApiRequest("GET", apiUrl("/channels/episodes", query), AuthorizationMode.OPTIONAL),
+        )
+        val channelIdToEpisodesJson = responseJson.getJSONObject("episodes")
+        return channelIds.mapNotNull { channelId ->
+            channelIdToEpisodesJson.optJSONObject(channelId)?.let { channelId to parseGuideVideosPage(it) }
+        }.toMap()
+    }
 
     // TODO: Validate
     fun fetchChannelVideos(
