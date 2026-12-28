@@ -27,6 +27,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.streamchanneler.app.data.BrowsedChannelOrder
 import com.streamchanneler.app.data.ChannelEpisodesAction
+import com.streamchanneler.app.data.ChannelListLoadStatus
 import com.streamchanneler.app.data.ChannelOrderChoice
 import com.streamchanneler.app.data.ChannelRefreshSettings
 import com.streamchanneler.app.data.EpisodeTitleChoice
@@ -35,6 +36,7 @@ import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.data.GuideRepository
 import com.streamchanneler.app.data.GuideScope
 import com.streamchanneler.app.data.PagedChannelList
+import com.streamchanneler.app.data.WaitingVideosStatus
 import com.streamchanneler.app.data.describeLoadError
 import com.streamchanneler.app.data.nextPlayableVideo
 import com.streamchanneler.app.playback.ActivePlayback
@@ -54,6 +56,7 @@ import com.streamchanneler.app.ui.common.zoomedContext
 import com.streamchanneler.app.ui.login.LoginActivity
 import com.streamchanneler.app.ui.settings.SettingsActivity
 import com.streamchanneler.app.ui.upnext.UpNextActivity
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -141,6 +144,12 @@ class GuideActivity :
     private lateinit var showFilterButton: Button
     // TODO: Validate
     private var shownChannelIds: List<String> = emptyList()
+    // TODO: Validate
+    private var shownGuideRows: List<GuideRow> = emptyList()
+    // TODO: Validate
+    private var lastVisibleRowIndexAtPreviousCheck = 0
+    // TODO: Validate
+    private val channelLoadCheckRunnable = Runnable { loadChannelsNearVisibleRows() }
 
     // TODO: Validate
     private var hasAppliedInitialFocus = false
@@ -215,6 +224,7 @@ class GuideActivity :
         app.guideRepository.addListener(this)
         rebuildGuideRows()
         mainHandler.postDelayed(guideClockTickRunnable, GUIDE_CLOCK_TICK_INTERVAL)
+        mainHandler.postDelayed(channelLoadCheckRunnable, CHANNEL_LOAD_CHECK_INTERVAL)
     }
 
     // TODO: Validate
@@ -229,6 +239,7 @@ class GuideActivity :
     override fun onStop() {
         app.guideRepository.removeListener(this)
         mainHandler.removeCallbacks(guideClockTickRunnable)
+        mainHandler.removeCallbacks(channelLoadCheckRunnable)
         mainHandler.removeCallbacks(rebuildGuideRowsRunnable)
         hasPostedGuideRowsRebuild = false
         super.onStop()
@@ -404,7 +415,7 @@ class GuideActivity :
         val guideScope = shownGuideScope()
         val searchQuery = trimmedSearchQuery()
         val shownChannelList = shownChannelList(guideScope, searchQuery)
-        val orderedChannels = shownChannelList?.let { guideRepository.loadedChannels(it) }.orEmpty()
+        val orderedChannels = shownChannelList?.let { guideRepository.listedChannels(it) }.orEmpty()
         shownChannelIds = orderedChannels.map { it.id }
         val activePlayback = app.playbackMonitor.readActivePlayback()
         val currentChannel = orderedChannels.firstOrNull { it.id == activePlayback?.channelId }
@@ -431,6 +442,7 @@ class GuideActivity :
             isRefreshing = guideRepository.isRefreshing,
         )
         guideGridView.emptyMessage = emptyGuideMessage(guideRepository, guideScope, searchQuery)
+        shownGuideRows = guideRows
         guideGridView.setGuideRows(guideRows, shownWindowStart)
 
         renderToolbar(guideScope)
@@ -476,6 +488,7 @@ class GuideActivity :
     ): GuideRow {
         val guideRepository = app.guideRepository
         val runningChannelAction = guideRepository.runningChannelAction(channel.id)
+        val waitingVideosStatus = guideRepository.waitingVideosStatus(channel.id)
         return GuideRow(
             channel = channel,
             scheduledVideos = scheduleChannelVideosOrReuseCached(channel, guideScheduleSettings),
@@ -483,7 +496,13 @@ class GuideActivity :
             isFavorite = channel.id in guideRepository.favoriteChannelIds,
             channelStatusText = channelStatusText(runningChannelAction, guideRepository.failedChannelAction(channel.id)),
             isLoadingMoreVideos = runningChannelAction == ChannelEpisodesAction.LOAD_MORE_EPISODES,
-            messageInsteadOfVideos = "No episodes".takeIf { channel.videos.isEmpty() },
+            isWaitingForVideos = waitingVideosStatus != null,
+            messageInsteadOfVideos = when {
+                waitingVideosStatus == WaitingVideosStatus.LOADING -> "Loading episodes…"
+                waitingVideosStatus == WaitingVideosStatus.FAILED -> "Couldn't load the episodes. Retrying…"
+                channel.videos.isEmpty() -> "No episodes"
+                else -> null
+            },
         )
     }
 
@@ -755,6 +774,10 @@ class GuideActivity :
 
     // TODO: Validate
     override fun onChannelLabelChosen(guideRow: GuideRow) {
+        if (guideRow.isWaitingForVideos) {
+            showStatusMessage("This channel's episodes are still loading.")
+            return
+        }
         val guideRepository = app.guideRepository
         val channelId = guideRow.channel.id
         val channelIds = listOf(channelId)
@@ -795,6 +818,30 @@ class GuideActivity :
     override fun onNearLastRow() {
         val shownChannelList = shownChannelList(shownGuideScope(), trimmedSearchQuery()) ?: return
         app.guideRepository.loadMoreChannels(shownChannelList)
+    }
+
+    // TODO: Validate
+    /**
+     * Lists more channels well before the last listed one is reached, and loads the episodes of the channels on the
+     * screen and then of the ones after them. No episodes are loaded while the rows scroll by faster than the server
+     * can answer, so the rows the viewer stops at are loaded first.
+     *
+     * TODO: Warning: This docstring was AI generated.
+     */
+    private fun loadChannelsNearVisibleRows() {
+        mainHandler.postDelayed(channelLoadCheckRunnable, CHANNEL_LOAD_CHECK_INTERVAL)
+        val visibleRowRange = guideGridView.visibleRowRange()
+        val passedRowCount = abs(visibleRowRange.last - lastVisibleRowIndexAtPreviousCheck)
+        lastVisibleRowIndexAtPreviousCheck = visibleRowRange.last
+        val shownChannelList = shownChannelList(shownGuideScope(), trimmedSearchQuery()) ?: return
+        // A failed list is only retried when the viewer moves near its end, not on every check.
+        if (shownChannelList.loadStatus == ChannelListLoadStatus.IDLE &&
+            shownGuideRows.size - visibleRowRange.last < CHANNELS_LISTED_AHEAD
+        ) {
+            app.guideRepository.loadMoreChannels(shownChannelList)
+        }
+        if (passedRowCount > FAST_SCROLL_ROWS_PER_CHECK) return
+        app.guideRepository.loadNextWaitingVideos(channelIdsInVideoLoadOrder(shownGuideRows, visibleRowRange))
     }
 
     // TODO: Validate
@@ -1129,6 +1176,16 @@ class GuideActivity :
 
         // TODO: Validate
         const val GUIDE_CLOCK_TICK_INTERVAL = 60_000L
+
+        // TODO: Validate
+        const val CHANNEL_LOAD_CHECK_INTERVAL = 50L
+
+        // TODO: Validate
+        const val CHANNELS_LISTED_AHEAD = 400
+
+        // TODO: Validate
+        // Scrolling past more rows than this between two checks is faster than the server can order channels.
+        const val FAST_SCROLL_ROWS_PER_CHECK = 5
 
         // TODO: Validate
         const val SEARCH_DELAY = 400L

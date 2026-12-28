@@ -75,20 +75,34 @@ class GuideLogicTest {
     }
 
     // TODO: Validate
-    private fun guideRowWithoutVideos(messageInsteadOfVideos: String) = GuideRow(
-        channel = GuideChannel("channel", "Channel", null, null, emptyList()),
+    private fun guideRowWithoutVideos(rowIndex: Int, isWaitingForVideos: Boolean) = GuideRow(
+        channel = GuideChannel("channel-$rowIndex", "Channel $rowIndex", null, null, emptyList()),
         scheduledVideos = emptyList(),
         isCurrentChannelRow = false,
         isFavorite = false,
         channelStatusText = null,
         isLoadingMoreVideos = false,
-        messageInsteadOfVideos = messageInsteadOfVideos,
+        isWaitingForVideos = isWaitingForVideos,
+        messageInsteadOfVideos = if (isWaitingForVideos) "Loading episodes…" else "No episodes",
     )
 
     // TODO: Validate
     @Test
+    fun ordersVisibleRowsBeforeTheRowsAfterThemWhenLoadingEpisodes() {
+        val guideRows = List(300) { guideRowWithoutVideos(it, isWaitingForVideos = true) }
+        val firstScreenChannelIds = channelIdsInVideoLoadOrder(guideRows, 0..9)
+        assertEquals("channel-0", firstScreenChannelIds.first())
+        assertEquals("channel-49", firstScreenChannelIds.last())
+        val scrolledChannelIds = channelIdsInVideoLoadOrder(guideRows, 150..159)
+        assertEquals("channel-150", scrolledChannelIds.first())
+        assertEquals("channel-259", scrolledChannelIds.last())
+    }
+
+    // TODO: Validate
+    @Test
     fun focusesTheMessageOfARowWithoutVideosInsteadOfItsChannelLabel() {
-        assertEquals(0, guideRowWithoutVideos("No episodes").lastFocusableVideoIndex)
+        assertEquals(0, guideRowWithoutVideos(0, isWaitingForVideos = true).lastFocusableVideoIndex)
+        assertEquals(0, guideRowWithoutVideos(0, isWaitingForVideos = false).lastFocusableVideoIndex)
     }
 
     // TODO: Validate

@@ -255,6 +255,8 @@ class GuideGridView(
                         wasLoadMoreVideosCellFocused &&
                             matchingRow.scheduledVideos.size <= previouslyFocusedRow.scheduledVideos.size ->
                             matchingRow.lastFocusableVideoIndex
+                        previouslyFocusedRow.isWaitingForVideos ->
+                            videoIndexAtMinute(matchingRow, max(focusAnchorMinute, visibleStartMinute()))
                         else -> videoIndexAtMinute(matchingRow, focusAnchorMinute)
                     }
                 }
@@ -518,6 +520,9 @@ class GuideGridView(
         val coveringVideoIndex = scheduledVideos.indexOfFirst { minute < it.endMinute }
         return if (coveringVideoIndex >= 0) coveringVideoIndex else scheduledVideos.lastIndex
     }
+
+    // TODO: Validate
+    fun visibleRowRange(): IntRange = gridScrollY / rowHeight..(gridScrollY + rowsViewportHeight()) / rowHeight
 
     // TODO: Validate
     private fun visibleStartMinute(): Int = (gridScrollX / pixelsPerMinute).toInt()

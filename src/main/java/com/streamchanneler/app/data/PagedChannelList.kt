@@ -26,6 +26,14 @@ data class ChannelListQuery(
 
 
 // TODO: Validate
+enum class WaitingVideosStatus {
+    LOADING,
+
+    FAILED,
+}
+
+
+// TODO: Validate
 class PagedChannelList(val queries: List<ChannelListQuery>) {
     // TODO: Validate
     val channelIds = LinkedHashSet<String>()

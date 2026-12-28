@@ -26,6 +26,7 @@ data class GuideRow(
     val isFavorite: Boolean,
     val channelStatusText: String?,
     val isLoadingMoreVideos: Boolean,
+    val isWaitingForVideos: Boolean,
     /** The text shown where the row's videos would be, or null when the row has videos. */
     val messageInsteadOfVideos: String?,
 ) {
@@ -70,6 +71,28 @@ fun startOfCurrentHalfHourSlot(now: Long): Long = Calendar.getInstance().apply {
     set(Calendar.SECOND, 0)
     set(Calendar.MILLISECOND, 0)
 }.timeInMillis
+
+// TODO: Validate
+/**
+ * Returns the channels whose episodes should be loaded, most urgent first: the visible rows, then the rows after them.
+ *
+ * TODO: Warning: This docstring was AI generated.
+ */
+fun channelIdsInVideoLoadOrder(guideRows: List<GuideRow>, visibleRowRange: IntRange): List<String> {
+    val rowCountAhead =
+        if (visibleRowRange.last < 20) VIDEO_ROWS_AHEAD_BEFORE_SCROLLING else VIDEO_ROWS_AHEAD_WHILE_SCROLLING
+    return guideRows
+        .drop(visibleRowRange.first)
+        .take(visibleRowRange.count() + rowCountAhead)
+        .map { it.channel.id }
+}
+
+// How many rows past the last visible one have their episodes loaded, before and after the viewer has scrolled past
+// the first page of 20 channels.
+// TODO: Validate
+private const val VIDEO_ROWS_AHEAD_BEFORE_SCROLLING = 40
+// TODO: Validate
+private const val VIDEO_ROWS_AHEAD_WHILE_SCROLLING = 100
 
 // TODO: Validate
 private const val FALLBACK_VIDEO_DURATION = 1800.0

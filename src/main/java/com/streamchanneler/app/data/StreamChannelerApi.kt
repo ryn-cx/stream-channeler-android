@@ -230,6 +230,7 @@ class StreamChannelerApi(
         limit: Int,
         channelOrderSeed: Int?,
         runsAutomaticRefresh: Boolean = false,
+        includesVideos: Boolean = true,
     ): List<ChannelListItem> {
         val scope = channelListQuery.scope
         val minimumTitleAndEpisodeCount = if (scope == GuideScope.PUBLIC) "1" else "0"
@@ -248,8 +249,9 @@ class StreamChannelerApi(
         )
         val authorization =
             if (scope == GuideScope.PUBLIC) AuthorizationMode.OPTIONAL else AuthorizationMode.REQUIRED
-        val responseJson = JSONObject(sendApiRequest("GET", apiUrl("/channels/with-episodes", query), authorization))
-        val channelIdToEpisodesJson = responseJson.getJSONObject("episodes")
+        val channelListPath = if (includesVideos) "/channels/with-episodes" else "/channels"
+        val responseJson = JSONObject(sendApiRequest("GET", apiUrl(channelListPath, query), authorization))
+        val channelIdToEpisodesJson = if (includesVideos) responseJson.getJSONObject("episodes") else JSONObject()
         return responseJson.getJSONArray("data").toJsonObjectList().map { channelJson ->
             parseChannelListItem(channelJson, channelIdToEpisodesJson.optJSONObject(channelJson.getString("id")))
         }

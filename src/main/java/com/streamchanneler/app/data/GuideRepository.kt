@@ -41,6 +41,12 @@ class GuideRepository(
     // TODO: Validate
     private val channelsById = LinkedHashMap<String, GuideChannel>()
     // TODO: Validate
+    private val channelIdToChannelWaitingForVideos = LinkedHashMap<String, ChannelWaitingForVideos>()
+    // TODO: Validate
+    private var isLoadingWaitingVideos = false
+    // TODO: Validate
+    private var waitingVideosPausedUntil = 0L
+    // TODO: Validate
     private val listeners = mutableSetOf<Listener>()
     // TODO: Validate
     private val channelIdToRunningAction = mutableMapOf<String, ChannelEpisodesAction>()
@@ -89,8 +95,10 @@ class GuideRepository(
 
 
     // TODO: Validate
-    fun loadedChannels(channelList: PagedChannelList): List<GuideChannel> =
-        channelList.channelIds.mapNotNull { channelsById[it] }
+    fun listedChannels(channelList: PagedChannelList): List<GuideChannel> =
+        channelList.channelIds.mapNotNull {
+            channelsById[it] ?: channelIdToChannelWaitingForVideos[it]?.channelWithoutVideos
+        }
 
     // TODO: Validate
     fun findChannel(channelId: String): GuideChannel? = channelsById[channelId]
@@ -220,6 +228,7 @@ class GuideRepository(
     fun clearForAccountChange() {
         refreshGeneration++
         channelsById.clear()
+        channelIdToChannelWaitingForVideos.clear()
         favoriteChannelIds = emptySet()
         for (guideChannelList in guideScopeToChannelList.values) guideChannelList.isDiscarded = true
         guideScopeToChannelList.clear()
@@ -297,6 +306,7 @@ class GuideRepository(
         val channelsLoad = fetchChannelsWithVideos(listItemsInGuideOrder, sentOrderSeeds, watchedEpisodeIds) { loadedChannel ->
             if (generation == refreshGeneration) {
                 channelsById[loadedChannel.id] = loadedChannel
+                channelIdToChannelWaitingForVideos.remove(loadedChannel.id)
                 notifyListeners()
             }
         }
@@ -375,11 +385,11 @@ class GuideRepository(
         }
         channelsById.clear()
         channelsById.putAll(refreshedChannelsById)
+        channelIdToChannelWaitingForVideos.keys.retainAll(keptChannelIdsFromFailedLists)
         for ((guideScope, firstPageResult) in guideScopeToFirstPageResult) {
             val firstPageListItems = firstPageResult.getOrNull() ?: continue
             val firstPageChannelIds = firstPageListItems.map { it.id }
             replaceGuideChannelList(guideScope, firstPageChannelIds).apply {
-                nextPageIndex = 1
                 loadStatus =
                     if (firstPageListItems.isEmpty()) ChannelListLoadStatus.EXHAUSTED else ChannelListLoadStatus.IDLE
             }
@@ -398,70 +408,58 @@ class GuideRepository(
         channelList.loadStatus = ChannelListLoadStatus.LOADING
         channelList.lastErrorMessage = null
         notifyListeners()
-        val knownChannelIds = channelsById.keys.toMutableSet()
-        val listedChannelIds = channelList.channelIds.toMutableSet()
-        val firstQueryIndexToTry = channelList.queryIndex
-        val firstPageIndexToTry = channelList.nextPageIndex
-        val watchedEpisodeIds = localAppStorage.readWatchedEpisodeIds()
-
         mainThreadScope.launch {
             coordinatorMutex.withLock {
                 try {
-                    val loadMoreProblems = mutableListOf<String>()
                     val sentOrderSeeds = withContext(Dispatchers.IO) { orderSeedsToSend() }
-                    var queryIndex = firstQueryIndexToTry
-                    var pageIndex = firstPageIndexToTry
-                    var pageAttemptCount = 0
-                    var shownChannelCount = 0
-                    while (queryIndex < channelList.queries.size && pageAttemptCount < CHANNEL_PAGE_ATTEMPTS) {
-                        pageAttemptCount++
-                        val channelListQuery = channelList.queries[queryIndex]
+                    var hasListedNewChannels = false
+                    while (!hasListedNewChannels && channelList.queryIndex < channelList.queries.size) {
+                        val channelListQuery = channelList.queries[channelList.queryIndex]
+                        val pageOffset = channelList.nextPageIndex * CHANNEL_NAMES_PAGE_SIZE
                         val pageListItems = withContext(Dispatchers.IO) {
                             api.fetchChannelList(
                                 channelListQuery,
-                                offset = pageIndex * CHANNEL_PAGE_SIZE,
-                                limit = CHANNEL_PAGE_SIZE,
+                                offset = pageOffset,
+                                limit = CHANNEL_NAMES_PAGE_SIZE,
                                 channelOrderSeed = sentOrderSeeds?.channelOrderSeed,
+                                includesVideos = false,
                             )
                         }
-                        if (pageListItems.size < CHANNEL_PAGE_SIZE) {
-                            queryIndex++
-                            pageIndex = 0
+                        if (channelList.isDiscarded) return@launch
+                        if (pageListItems.size < CHANNEL_NAMES_PAGE_SIZE) {
+                            channelList.queryIndex++
+                            channelList.nextPageIndex = 0
                         } else {
-                            pageIndex++
+                            channelList.nextPageIndex++
                         }
-                        if (pageListItems.isEmpty()) continue
-                        val pageNewlyListedItems = pageListItems.filter { listedChannelIds.add(it.id) }
-                        val pageNewlyListedChannelIds = pageNewlyListedItems.map { it.id }
-                        if (!channelList.isDiscarded) {
-                            channelList.channelIds.addAll(pageNewlyListedChannelIds)
-                            if (channelListQuery.scope == GuideScope.FAVORITES) {
-                                favoriteChannelIds = favoriteChannelIds + pageNewlyListedChannelIds
+                        val newlyListedChannelIds = pageListItems.map { it.id }.filter { channelList.channelIds.add(it) }
+                        // This includes channels that were already listed but whose episodes the last refresh could not
+                        // load.
+                        pageListItems.forEachIndexed { listItemIndex, listItem ->
+                            if (listItem.id in channelsById || listItem.id in channelIdToChannelWaitingForVideos) {
+                                return@forEachIndexed
                             }
-                            notifyListeners()
+                            channelIdToChannelWaitingForVideos[listItem.id] = ChannelWaitingForVideos(
+                                listItem = listItem,
+                                query = channelListQuery,
+                                queryOffset = pageOffset + listItemIndex,
+                                // The logo is left out until the episodes are loaded, so scrolling quickly past
+                                // thousands of channels does not download all of their logos.
+                                channelWithoutVideos =
+                                    guideChannel(listItem, videos = emptyList(), hasMoreVideos = false).copy(imageUrl = null),
+                            )
                         }
-                        val pageAlreadyLoadedCount = pageNewlyListedItems.count { it.id in knownChannelIds }
-                        val pageUnloadedItems = pageNewlyListedItems.filter { knownChannelIds.add(it.id) }
-                        val pageChannelsLoad = fetchChannelsWithVideos(
-                            pageUnloadedItems,
-                            sentOrderSeeds,
-                            watchedEpisodeIds,
-                        ) { loadedChannel ->
-                            if (!channelList.isDiscarded && loadedChannel.id !in channelsById) {
-                                channelsById[loadedChannel.id] = loadedChannel
-                                notifyListeners()
-                            }
+                        if (channelListQuery.scope == GuideScope.FAVORITES) {
+                            favoriteChannelIds = favoriteChannelIds + newlyListedChannelIds
                         }
-                        pageChannelsLoad.failureProblem?.let { failedChannelsProblem -> loadMoreProblems.add(failedChannelsProblem) }
-                        shownChannelCount += pageAlreadyLoadedCount + pageChannelsLoad.loadedChannels.size
-                        if (shownChannelCount >= CHANNEL_PAGE_SIZE) break
+                        hasListedNewChannels = newlyListedChannelIds.isNotEmpty()
                     }
-                    if (channelList.isDiscarded) return@launch
-                    channelList.queryIndex = queryIndex
-                    channelList.nextPageIndex = pageIndex
                     channelList.loadStatus =
-                        if (queryIndex >= channelList.queries.size) ChannelListLoadStatus.EXHAUSTED else ChannelListLoadStatus.IDLE
-                    guideLoadProblems = (guideLoadProblems + loadMoreProblems).distinct()
+                        if (channelList.queryIndex >= channelList.queries.size) {
+                            ChannelListLoadStatus.EXHAUSTED
+                        } else {
+                            ChannelListLoadStatus.IDLE
+                        }
                     scheduleGuideCacheSave()
                     notifyListeners()
                 } catch (loadMoreError: Exception) {
@@ -473,6 +471,95 @@ class GuideRepository(
                 }
             }
         }
+    }
+
+    // TODO: Validate
+    /**
+     * Returns whether the listed channel's episodes are still to be loaded or could not be loaded, or null when the
+     * channel is not waiting for its episodes.
+     *
+     * TODO: Warning: This docstring was AI generated.
+     */
+    fun waitingVideosStatus(channelId: String): WaitingVideosStatus? =
+        channelIdToChannelWaitingForVideos[channelId]?.let {
+            if (it.didLastLoadFail) WaitingVideosStatus.FAILED else WaitingVideosStatus.LOADING
+        }
+
+    // TODO: Validate
+    /**
+     * Loads the episodes of the first given channel that is waiting for them, together with the channels listed next to
+     * it. Does nothing while an earlier call is still loading, so the guide calls this repeatedly with the channels
+     * that are on the screen at that moment.
+     *
+     * TODO: Warning: This docstring was AI generated.
+     */
+    fun loadNextWaitingVideos(channelIdsInLoadOrder: List<String>) {
+        if (isLoadingWaitingVideos || isRefreshing || System.currentTimeMillis() < waitingVideosPausedUntil) return
+        val channelsWaitingInLoadOrder = channelIdsInLoadOrder.mapNotNull { channelIdToChannelWaitingForVideos[it] }
+        // Channels that failed are tried again last, so one broken channel does not block the others.
+        val nextChannelWaitingForVideos = channelsWaitingInLoadOrder.firstOrNull { !it.didLastLoadFail }
+            ?: channelsWaitingInLoadOrder.firstOrNull()
+            ?: return
+        isLoadingWaitingVideos = true
+        mainThreadScope.launch {
+            loadWaitingVideosGroup(nextChannelWaitingForVideos)
+            isLoadingWaitingVideos = false
+        }
+    }
+
+    // TODO: Validate
+    private suspend fun loadWaitingVideosGroup(groupMember: ChannelWaitingForVideos) {
+        val generation = refreshGeneration
+        val channelListQuery = groupMember.query
+        val groupNumber = groupMember.queryOffset / WAITING_VIDEOS_GROUP_SIZE
+        val groupChannelsWaitingForVideos = channelIdToChannelWaitingForVideos.values.filter {
+            it.query === channelListQuery && it.queryOffset / WAITING_VIDEOS_GROUP_SIZE == groupNumber
+        }
+        val groupChannelIds = groupChannelsWaitingForVideos.map { it.listItem.id }
+        var loadedChannels = emptyList<GuideChannel>()
+        var failedChannelIds = emptySet<String>()
+        try {
+            val watchedEpisodeIds = localAppStorage.readWatchedEpisodeIds()
+            val sentOrderSeeds = withContext(Dispatchers.IO) { orderSeedsToSend() }
+            val canUseBundledVideos = sentOrderSeeds == null ||
+                groupChannelIds.any { sentOrderSeeds.channelEpisodeSeed(it) == SIGNED_OUT_BUNDLED_EPISODE_SEED }
+            val channelIdToListItemWithVideos = if (canUseBundledVideos) {
+                withContext(Dispatchers.IO) {
+                    api.fetchChannelList(
+                        channelListQuery,
+                        offset = groupNumber * WAITING_VIDEOS_GROUP_SIZE,
+                        limit = WAITING_VIDEOS_GROUP_SIZE,
+                        channelOrderSeed = sentOrderSeeds?.channelOrderSeed,
+                    )
+                }.associateBy { it.id }
+            } else {
+                emptyMap()
+            }
+            val channelsLoad = fetchChannelsWithVideos(
+                groupChannelsWaitingForVideos.map { channelIdToListItemWithVideos[it.listItem.id] ?: it.listItem },
+                sentOrderSeeds,
+                watchedEpisodeIds,
+                onChannelLoaded = {},
+            )
+            loadedChannels = channelsLoad.loadedChannels
+            failedChannelIds = channelsLoad.failedListItemToError.keys.map { it.id }.toSet()
+        } catch (waitingVideosError: Exception) {
+            Log.w(TAG, "Couldn't load the listed channels' episodes", waitingVideosError)
+            failedChannelIds = groupChannelIds.toSet()
+        }
+        if (generation != refreshGeneration) return
+        for (channelWaitingForVideos in groupChannelsWaitingForVideos) {
+            if (channelWaitingForVideos.listItem.id in failedChannelIds) channelWaitingForVideos.didLastLoadFail = true
+        }
+        for (loadedChannel in loadedChannels) {
+            channelsById[loadedChannel.id] = loadedChannel
+            channelIdToChannelWaitingForVideos.remove(loadedChannel.id)
+        }
+        if (failedChannelIds.isNotEmpty()) {
+            waitingVideosPausedUntil = System.currentTimeMillis() + PAUSE_AFTER_FAILED_WAITING_VIDEOS
+        }
+        scheduleGuideCacheSave()
+        notifyListeners()
     }
 
     // TODO: Validate
@@ -853,6 +940,20 @@ class GuideRepository(
 
 
     // TODO: Validate
+    private fun guideChannel(listItem: ChannelListItem, videos: List<GuideVideo>, hasMoreVideos: Boolean) = GuideChannel(
+        id = listItem.id,
+        name = listItem.customName ?: listItem.name,
+        number = listItem.customChannelNumber ?: listItem.channelNumber,
+        defaultOrder = listItem.defaultOrder,
+        videos = videos,
+        imageUrl = listItem.imageId
+            ?.takeIf { listItem.customName == null }
+            ?.let { api.channelImageUrl(it) },
+        hasMoreVideos = hasMoreVideos,
+        authorUsername = listItem.authorUsername,
+    )
+
+    // TODO: Validate
     private suspend fun fetchChannelsWithVideos(
         listItems: List<ChannelListItem>,
         sentOrderSeeds: OrderSeeds?,
@@ -866,17 +967,10 @@ class GuideRepository(
                     val channelVideosPage = listItem.bundledVideosPage
                         ?.takeIf { sentOrderSeeds == null || channelEpisodeSeed == SIGNED_OUT_BUNDLED_EPISODE_SEED }
                         ?: api.fetchChannelVideos(listItem.id, channelEpisodeSeed)
-                    GuideChannel(
-                        id = listItem.id,
-                        name = listItem.customName ?: listItem.name,
-                        number = listItem.customChannelNumber ?: listItem.channelNumber,
-                        defaultOrder = listItem.defaultOrder,
-                        videos = withLocallyWatchedVideos(channelVideosPage.videos, watchedEpisodeIds),
-                        imageUrl = listItem.imageId
-                            ?.takeIf { listItem.customName == null }
-                            ?.let { api.channelImageUrl(it) },
-                        hasMoreVideos = channelVideosPage.hasMoreVideos,
-                        authorUsername = listItem.authorUsername,
+                    guideChannel(
+                        listItem,
+                        withLocallyWatchedVideos(channelVideosPage.videos, watchedEpisodeIds),
+                        channelVideosPage.hasMoreVideos,
                     )
                 }
                 onChannelLoaded(loadedChannel)
@@ -893,6 +987,17 @@ class GuideRepository(
                 .getOrNull()
         }
         ChannelsLoad(loadedChannels, failedListItemToError)
+    }
+
+    // TODO: Validate
+    private class ChannelWaitingForVideos(
+        val listItem: ChannelListItem,
+        val query: ChannelListQuery,
+        val queryOffset: Int,
+        val channelWithoutVideos: GuideChannel,
+    ) {
+        // TODO: Validate
+        var didLastLoadFail = false
     }
 
     // TODO: Validate
@@ -933,7 +1038,9 @@ class GuideRepository(
                 channels = channelsById.values.toList(),
                 favoriteChannelIds = favoriteChannelIds,
                 guideScopeToChannelIds = guideScopeToChannelList.mapValues { (_, guideChannelList) ->
-                    guideChannelList.channelIds.toList()
+                    // The saved list ends before the first channel without loaded episodes. The channels after it are
+                    // listed again in the server's order the next time the guide opens.
+                    guideChannelList.channelIds.takeWhile { it !in channelIdToChannelWaitingForVideos }
                 },
                 updatedAt = updatedAt,
             )
@@ -953,7 +1060,13 @@ class GuideRepository(
         const val LOAD_MORE_VIDEOS_PAGE_SIZE = 512
 
         // TODO: Validate
-        const val CHANNEL_PAGE_ATTEMPTS = 8
+        // Names alone are quick to download, so later pages list many channels at once.
+        const val CHANNEL_NAMES_PAGE_SIZE = 200
+        // TODO: Validate
+        // CHANNEL_NAMES_PAGE_SIZE is a multiple of this, so no group spans two pages of names.
+        const val WAITING_VIDEOS_GROUP_SIZE = 10
+        // TODO: Validate
+        const val PAUSE_AFTER_FAILED_WAITING_VIDEOS = 3000L
         // TODO: Validate
         const val SHOWN_FAILED_CHANNEL_NAMES = 3
         // TODO: Validate
