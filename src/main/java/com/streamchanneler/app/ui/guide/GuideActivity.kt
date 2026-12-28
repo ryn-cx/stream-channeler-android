@@ -405,7 +405,6 @@ class GuideActivity :
         val searchQuery = trimmedSearchQuery()
         val shownChannelList = shownChannelList(guideScope, searchQuery)
         val orderedChannels = shownChannelList?.let { guideRepository.loadedChannels(it) }.orEmpty()
-            .filter { it.videos.isNotEmpty() }
         shownChannelIds = orderedChannels.map { it.id }
         val activePlayback = app.playbackMonitor.readActivePlayback()
         val currentChannel = orderedChannels.firstOrNull { it.id == activePlayback?.channelId }
@@ -484,6 +483,7 @@ class GuideActivity :
             isFavorite = channel.id in guideRepository.favoriteChannelIds,
             channelStatusText = channelStatusText(runningChannelAction, guideRepository.failedChannelAction(channel.id)),
             isLoadingMoreVideos = runningChannelAction == ChannelEpisodesAction.LOAD_MORE_EPISODES,
+            messageInsteadOfVideos = "No episodes".takeIf { channel.videos.isEmpty() },
         )
     }
 

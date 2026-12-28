@@ -305,9 +305,9 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
         hideAirDateAndAiringTimeLines()
         sourceFaviconImage.isVisible = false
         imageLoader.showImageInView(thumbnailImage, guideRow.scheduledVideos.firstOrNull()?.video?.thumbnailUrl)
-        val channelStatusText = guideRow.channelStatusText
-        actionHintText.text = channelStatusText ?: ""
-        actionHintText.isVisible = channelStatusText != null
+        val actionHint = guideRow.channelStatusText ?: guideRow.messageInsteadOfVideos
+        actionHintText.text = actionHint ?: ""
+        actionHintText.isVisible = actionHint != null
     }
 
     // TODO: Validate

@@ -26,13 +26,20 @@ data class GuideRow(
     val isFavorite: Boolean,
     val channelStatusText: String?,
     val isLoadingMoreVideos: Boolean,
+    /** The text shown where the row's videos would be, or null when the row has videos. */
+    val messageInsteadOfVideos: String?,
 ) {
     // TODO: Validate
     val scheduledLength: Int = scheduledVideos.sumOf { it.length }
 
     // TODO: Validate
     val lastFocusableVideoIndex: Int
-        get() = if (channel.hasMoreVideos) scheduledVideos.size else scheduledVideos.lastIndex
+        get() = when {
+            // The message takes the place of the first video, so focus does not move to the channel label.
+            messageInsteadOfVideos != null -> 0
+            channel.hasMoreVideos -> scheduledVideos.size
+            else -> scheduledVideos.lastIndex
+        }
 
     // TODO: Validate
     fun isLoadMoreVideosIndex(videoIndex: Int): Boolean = channel.hasMoreVideos && videoIndex == scheduledVideos.size

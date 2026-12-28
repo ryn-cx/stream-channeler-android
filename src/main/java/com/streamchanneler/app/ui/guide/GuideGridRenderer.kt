@@ -232,9 +232,41 @@ internal class GuideGridRenderer(
         ) {
             drawLoadMoreVideosCell(canvas, drawState, rowIndex, guideRow, loadMoreVideosStartMinute, rowTop)
         }
+        guideRow.messageInsteadOfVideos?.let { drawMessageInsteadOfVideos(canvas, drawState, rowIndex, it, rowTop) }
         fillPaint.color = if (guideRow.isCurrentChannelRow) UiColors.ACCENT else UiColors.BORDER
         val dividerHeight = if (guideRow.isCurrentChannelRow) focusStrokeWidth else 1f
         canvas.drawRect(channelColumnWidth.toFloat(), rowBottom - dividerHeight, viewWidth, rowBottom, fillPaint)
+    }
+
+    // TODO: Validate
+    private fun drawMessageInsteadOfVideos(
+        canvas: Canvas,
+        drawState: GuideGridDrawState,
+        rowIndex: Int,
+        messageInsteadOfVideos: String,
+        rowTop: Float,
+    ) {
+        if (rowIndex == drawState.focusedRowIndex && drawState.focusedVideoIndex == 0) {
+            strokePaint.color = if (drawState.isGridFocused) UiColors.TEXT else UiColors.ACCENT
+            strokePaint.strokeWidth = focusStrokeWidth
+            strokePaint.alpha = 255
+            val strokeInset = focusStrokeWidth / 2
+            canvas.drawRect(
+                channelColumnWidth + strokeInset,
+                rowTop + strokeInset,
+                drawState.viewWidth - strokeInset,
+                rowTop + drawState.rowHeight - strokeInset,
+                strokePaint,
+            )
+        }
+        videoSubtitlePaint.color = UiColors.TEXT_MUTED
+        videoSubtitlePaint.alpha = 255
+        canvas.drawText(
+            messageInsteadOfVideos,
+            channelColumnWidth + cellPadding,
+            rowTop + drawState.rowHeight / 2f + videoSubtitlePaint.textSize / 3f,
+            videoSubtitlePaint,
+        )
     }
 
     // TODO: Validate

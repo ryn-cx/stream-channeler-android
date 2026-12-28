@@ -879,7 +879,7 @@ class GuideRepository(
                         authorUsername = listItem.authorUsername,
                     )
                 }
-                if (loadedChannel.videos.isNotEmpty()) onChannelLoaded(loadedChannel)
+                onChannelLoaded(loadedChannel)
                 loadedChannel
             }
         }
@@ -891,7 +891,6 @@ class GuideRepository(
                     failedListItemToError[listItem] = channelError
                 }
                 .getOrNull()
-                ?.takeIf { it.videos.isNotEmpty() }
         }
         ChannelsLoad(loadedChannels, failedListItemToError)
     }

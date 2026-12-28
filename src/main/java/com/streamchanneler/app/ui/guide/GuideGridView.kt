@@ -513,6 +513,7 @@ class GuideGridView(
 
     // TODO: Validate
     private fun videoIndexAtMinute(guideRow: GuideRow, minute: Int): Int {
+        if (guideRow.messageInsteadOfVideos != null) return 0
         val scheduledVideos = guideRow.scheduledVideos
         val coveringVideoIndex = scheduledVideos.indexOfFirst { minute < it.endMinute }
         return if (coveringVideoIndex >= 0) coveringVideoIndex else scheduledVideos.lastIndex

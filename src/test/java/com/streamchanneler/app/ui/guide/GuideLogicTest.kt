@@ -75,6 +75,23 @@ class GuideLogicTest {
     }
 
     // TODO: Validate
+    private fun guideRowWithoutVideos(messageInsteadOfVideos: String) = GuideRow(
+        channel = GuideChannel("channel", "Channel", null, null, emptyList()),
+        scheduledVideos = emptyList(),
+        isCurrentChannelRow = false,
+        isFavorite = false,
+        channelStatusText = null,
+        isLoadingMoreVideos = false,
+        messageInsteadOfVideos = messageInsteadOfVideos,
+    )
+
+    // TODO: Validate
+    @Test
+    fun focusesTheMessageOfARowWithoutVideosInsteadOfItsChannelLabel() {
+        assertEquals(0, guideRowWithoutVideos("No episodes").lastFocusableVideoIndex)
+    }
+
+    // TODO: Validate
     private fun squareLogoOnTransparency(logoArgb: Int): IntArray =
         IntArray(10 * 10) { pixelIndex ->
             val pixelX = pixelIndex % 10
