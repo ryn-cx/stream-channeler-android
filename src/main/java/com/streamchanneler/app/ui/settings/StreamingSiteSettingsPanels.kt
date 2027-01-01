@@ -35,7 +35,9 @@ internal class StreamingSiteSettingsPanels(
     private val streamingSites = ALL_STREAMING_SITES.sortedBy { streamingSite -> streamingSite.pluginKey }
     // TODO: Validate
     private val streamingAppsWithProfileScreens =
-        StreamingApps.all.filter { it.profileScreen != null }.sortedBy { it.site.pluginKey }
+        StreamingApps.all
+            .filter { it.profileScreen != null && it.isSupportedDevice(activity) }
+            .sortedBy { it.site.pluginKey }
     // TODO: Validate
     private val streamingAppsPickingProfilesByName = streamingAppsWithProfileScreens
         .filter { profileStreamingApp -> profileStreamingApp.profileScreen?.let(::picksProfilesByName) == true }
@@ -259,7 +261,8 @@ internal class StreamingSiteSettingsPanels(
             )
         }
         val pluginKey = streamingSite.pluginKey
-        val siteProfileStreamingApps = streamingSite.apps.filter { it.profileScreen != null }
+        val siteProfileStreamingApps = streamingSite.apps
+            .filter { it.profileScreen != null && it.isSupportedDevice(activity) }
         if (siteProfileStreamingApps.isNotEmpty()) {
             sitePanelColumn.addView(activity.sectionHeading("Streaming profile"))
             sitePanelColumn.addView(activity.streamingProfileWarning(), activity.rowSpacingLayoutParams())

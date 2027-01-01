@@ -1,6 +1,7 @@
 // TODO: Validate
 package com.streamchanneler.app.playback.endrules
 
+import com.streamchanneler.app.playback.MediaSessionObservation
 import com.streamchanneler.app.playback.MediaState
 import com.streamchanneler.app.screenautomation.OnScreenElement
 import com.streamchanneler.app.screenautomation.findOnScreenElementInActiveWindow
@@ -9,10 +10,19 @@ import com.streamchanneler.app.screenautomation.findOnScreenElementInActiveWindo
 class P4OnScreenElementAppears(
     private val onScreenElement: OnScreenElement,
     private val checkWhilePaused: Boolean = false,
+    private val checkInterval: Long = ON_SCREEN_ELEMENT_CHECK_INTERVAL,
+    private val ignoresElementShownAtStart: Boolean = false,
     private val isOnScreenElementShowing: (packageName: String, onScreenElement: OnScreenElement) -> Boolean =
         { packageName, shownOnScreenElement -> findOnScreenElementInActiveWindow(packageName, shownOnScreenElement) != null },
 ) : PlaybackEndRule {
     private var lastOnScreenElementCheckAt: Long? = null
+    private var isStillShowingFromPlaybackStart = false
+
+    // TODO: Validate
+    override fun onPlaybackStarted(now: Long, observation: MediaSessionObservation) {
+        if (!ignoresElementShownAtStart) return
+        isStillShowingFromPlaybackStart = isOnScreenElementShowing(observation.packageName, onScreenElement)
+    }
 
     // TODO: Validate
     override fun hasVideoEnded(playbackEndCheck: PlaybackEndCheck): Boolean? {
@@ -22,11 +32,13 @@ class P4OnScreenElementAppears(
             (checkWhilePaused && observation.playbackStatus == MediaState.PAUSED)
         if (!isStatusChecked) return null
         val previousOnScreenElementCheckAt = lastOnScreenElementCheckAt
-        if (previousOnScreenElementCheckAt != null && playbackEndCheck.now - previousOnScreenElementCheckAt < ON_SCREEN_ELEMENT_CHECK_INTERVAL) {
+        if (previousOnScreenElementCheckAt != null && playbackEndCheck.now - previousOnScreenElementCheckAt < checkInterval) {
             return null
         }
         lastOnScreenElementCheckAt = playbackEndCheck.now
-        return if (isOnScreenElementShowing(observation.packageName, onScreenElement)) true else null
+        val isShowing = isOnScreenElementShowing(observation.packageName, onScreenElement)
+        if (!isShowing) isStillShowingFromPlaybackStart = false
+        return if (isShowing && !isStillShowingFromPlaybackStart) true else null
     }
 
     // TODO: Validate

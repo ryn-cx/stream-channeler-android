@@ -1,12 +1,14 @@
 package com.streamchanneler.app.streamingapps
 
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
+import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
 import com.streamchanneler.app.profiles.P3RemoteButtonPinEntry
 import com.streamchanneler.app.profiles.PinKeypad
-import com.streamchanneler.app.screenautomation.TextScreenSignature
 import com.streamchanneler.app.screenautomation.ScreenRegion
+import com.streamchanneler.app.screenautomation.TextScreenSignature
 
+// TODO: Validate
 val youTubeSite = StreamingSite(
     pluginKey = "YouTube",
     apps = listOf(
@@ -34,6 +36,13 @@ val youTubeSite = StreamingSite(
                 ),
                 pinKeypad = PinKeypad(listOf("123", "456", "789", "0")),
             ),
+        ),
+        // TODO: Validate
+        // The phone app.
+        StreamingApp(
+            packageName = "com.google.android.youtube",
+            // The session stops before the "Up next in 8" countdown, so the next video never has to be detected.
+            playbackEndRules = { listOf(P3StoppedSession()) },
         ),
     ),
 )

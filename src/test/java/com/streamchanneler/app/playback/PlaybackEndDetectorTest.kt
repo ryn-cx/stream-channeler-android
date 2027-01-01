@@ -6,6 +6,7 @@ import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
 import com.streamchanneler.app.playback.endrules.PlaybackEndRule
 import com.streamchanneler.app.playback.endrules.P5PositionReset
+import com.streamchanneler.app.playback.endrules.P6ReachedReportedEnd
 import com.streamchanneler.app.screenautomation.ViewIdAndTextOnScreen
 import com.streamchanneler.app.screenautomation.ViewIdOnScreen
 import com.streamchanneler.app.streamingapps.primeVideoSite
@@ -211,28 +212,71 @@ class PlaybackEndDetectorTest {
     @Test
     fun endCardWhileStoppedFinishes() {
         val endCard = ViewIdOnScreen("up_next_play_btn")
+        var isEndCardShowing = false
         val playbackEndDetector = newPlaybackEndDetector(
-            playbackEndRules = listOf(P4OnScreenElementAppears(endCard) { _, _ -> true }),
+            playbackEndRules = listOf(P4OnScreenElementAppears(endCard) { _, _ -> isEndCardShowing }),
         )
         playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, netflixMediaSessionObservation(MediaState.PLAYING, 0))
+        isEndCardShowing = true
         val stoppedAtEndObservation = netflixMediaSessionObservation(MediaState.STOPPED, videoDuration)
         assertEquals(WatchStatus.FINISHED, playbackEndDetector.watchStatusAfterPoll(launchedAt + 10_000, stoppedAtEndObservation))
     }
 
     // TODO: Validate
     @Test
+    fun loadingScreenFinishesOnlyWhenItAppearsAgainAfterPlaybackStarted() {
+        var isLoadingScreenShowing = true
+        val playbackEndDetector = newPlaybackEndDetector(
+            playbackEndRules = listOf(
+                P4OnScreenElementAppears(ViewIdOnScreen("splash_include"), ignoresElementShownAtStart = true) { _, _ -> isLoadingScreenShowing },
+            ),
+        )
+        val playingObservation = netflixMediaSessionObservation(MediaState.PLAYING, 0)
+        playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, playingObservation)
+        assertEquals(WatchStatus.STILL_WATCHING, playbackEndDetector.watchStatusAfterPoll(launchedAt + 6_000, playingObservation))
+        isLoadingScreenShowing = false
+        assertEquals(WatchStatus.STILL_WATCHING, playbackEndDetector.watchStatusAfterPoll(launchedAt + 7_000, playingObservation))
+        isLoadingScreenShowing = true
+        assertEquals(WatchStatus.FINISHED, playbackEndDetector.watchStatusAfterPoll(launchedAt + 8_000, playingObservation))
+    }
+
+    // TODO: Validate
+    @Test
+    fun briefStopFinishesOnlyWhenBriefStopsAreDetected() {
+        val briefStopEndDetector = newPlaybackEndDetector(listOf(P3StoppedSession(detectsBriefStops = true)))
+        val simpleEndDetector = newPlaybackEndDetector(listOf(P3StoppedSession()))
+        val playingObservation = netflixMediaSessionObservation(MediaState.PLAYING, 0).copy(stoppedStateReportCount = 1)
+        val playingAfterBriefStopObservation = playingObservation.copy(stoppedStateReportCount = 2)
+        for (endDetector in listOf(briefStopEndDetector, simpleEndDetector)) {
+            endDetector.watchStatusAfterPoll(launchedAt + 5_000, playingObservation)
+            assertEquals(WatchStatus.STILL_WATCHING, endDetector.watchStatusAfterPoll(launchedAt + 6_000, playingObservation))
+        }
+        assertEquals(
+            WatchStatus.FINISHED,
+            briefStopEndDetector.watchStatusAfterPoll(launchedAt + 7_000, playingAfterBriefStopObservation),
+        )
+        assertEquals(
+            WatchStatus.STILL_WATCHING,
+            simpleEndDetector.watchStatusAfterPoll(launchedAt + 7_000, playingAfterBriefStopObservation),
+        )
+    }
+
+    // TODO: Validate
+    @Test
     fun onScreenElementWhilePausedFinishesOnlyWhenCheckedWhilePaused() {
         val endTime = ViewIdAndTextOnScreen("current_time", "--")
+        var isEndTimeShowing = false
         val uncheckedWhilePausedEndDetector = newPlaybackEndDetector(
-            playbackEndRules = listOf(P4OnScreenElementAppears(endTime) { _, _ -> true }),
+            playbackEndRules = listOf(P4OnScreenElementAppears(endTime) { _, _ -> isEndTimeShowing }),
         )
         val checkedWhilePausedEndDetector = newPlaybackEndDetector(
-            playbackEndRules = listOf(P4OnScreenElementAppears(endTime, checkWhilePaused = true) { _, _ -> true }),
+            playbackEndRules = listOf(P4OnScreenElementAppears(endTime, checkWhilePaused = true) { _, _ -> isEndTimeShowing }),
         )
         val playingObservation = netflixMediaSessionObservation(MediaState.PLAYING, 0)
         val pausedAtEndObservation = netflixMediaSessionObservation(MediaState.PAUSED, 0)
         uncheckedWhilePausedEndDetector.watchStatusAfterPoll(launchedAt + 5_000, playingObservation)
         checkedWhilePausedEndDetector.watchStatusAfterPoll(launchedAt + 5_000, playingObservation)
+        isEndTimeShowing = true
         assertEquals(
             WatchStatus.STILL_WATCHING,
             uncheckedWhilePausedEndDetector.watchStatusAfterPoll(launchedAt + 10_000, pausedAtEndObservation),
@@ -240,6 +284,81 @@ class PlaybackEndDetectorTest {
         assertEquals(
             WatchStatus.FINISHED,
             checkedWhilePausedEndDetector.watchStatusAfterPoll(launchedAt + 10_000, pausedAtEndObservation),
+        )
+    }
+
+    // TODO: Validate
+    @Test
+    fun onlyPausingAtTheReportedEndFinishes() {
+        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P6ReachedReportedEnd(endsWhenPausedNearEnd = true)))
+        playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, netflixMediaSessionObservation(MediaState.PLAYING, 0))
+        assertEquals(
+            WatchStatus.STILL_WATCHING,
+            playbackEndDetector.watchStatusAfterPoll(
+                launchedAt + 10_000,
+                netflixMediaSessionObservation(MediaState.PAUSED, videoDuration / 2),
+            ),
+        )
+        assertEquals(
+            WatchStatus.STILL_WATCHING,
+            playbackEndDetector.watchStatusAfterPoll(
+                launchedAt + 15_000,
+                netflixMediaSessionObservation(MediaState.PLAYING, videoDuration - 935),
+            ),
+        )
+        assertEquals(
+            WatchStatus.FINISHED,
+            playbackEndDetector.watchStatusAfterPoll(
+                launchedAt + 20_000,
+                netflixMediaSessionObservation(MediaState.PAUSED, videoDuration - 935),
+            ),
+        )
+    }
+
+    // TODO: Validate
+    @Test
+    fun playingAtTheReportedEndFinishesAfterTwoSeconds() {
+        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P6ReachedReportedEnd()))
+        playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, netflixMediaSessionObservation(MediaState.PLAYING, 0))
+        assertEquals(
+            WatchStatus.STILL_WATCHING,
+            playbackEndDetector.watchStatusAfterPoll(
+                launchedAt + 10_000,
+                netflixMediaSessionObservation(MediaState.PLAYING, videoDuration),
+            ),
+        )
+        assertEquals(
+            WatchStatus.STILL_WATCHING,
+            playbackEndDetector.watchStatusAfterPoll(
+                launchedAt + 10_200,
+                netflixMediaSessionObservation(MediaState.PLAYING, videoDuration),
+            ),
+        )
+        assertEquals(
+            WatchStatus.FINISHED,
+            playbackEndDetector.watchStatusAfterPoll(
+                launchedAt + 12_000,
+                netflixMediaSessionObservation(MediaState.PLAYING, videoDuration),
+            ),
+        )
+    }
+
+    // TODO: Validate
+    @Test
+    fun startingTheNextVideoRightAfterTheReportedEndKeepsWatching() {
+        val playbackEndDetector = newPlaybackEndDetector(playbackEndRules = listOf(P6ReachedReportedEnd()))
+        playbackEndDetector.watchStatusAfterPoll(launchedAt + 5_000, netflixMediaSessionObservation(MediaState.PLAYING, 0))
+        playbackEndDetector.watchStatusAfterPoll(
+            launchedAt + 10_000,
+            netflixMediaSessionObservation(MediaState.PLAYING, videoDuration),
+        )
+        playbackEndDetector.watchStatusAfterPoll(launchedAt + 10_200, netflixMediaSessionObservation(MediaState.PLAYING, 0))
+        assertEquals(
+            WatchStatus.STILL_WATCHING,
+            playbackEndDetector.watchStatusAfterPoll(
+                launchedAt + 12_500,
+                netflixMediaSessionObservation(MediaState.PLAYING, 2_300),
+            ),
         )
     }
 }

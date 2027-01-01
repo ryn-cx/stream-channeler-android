@@ -14,6 +14,7 @@ import com.streamchanneler.app.data.AfterVideoEnds
 import com.streamchanneler.app.data.LocalAppStorage
 import com.streamchanneler.app.mediasessions.MediaSessions
 import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
+import com.streamchanneler.app.playback.endrules.P3StoppedSession
 import com.streamchanneler.app.playback.endrules.P4OnScreenElementAppears
 import com.streamchanneler.app.playback.endrules.PlaybackEndRule
 import com.streamchanneler.app.profiles.ProfilePicker
@@ -30,6 +31,7 @@ private class MonitoredPlayback(
     val streamingApp: StreamingApp,
     val endDetector: PlaybackEndDetector,
     val playerButtonPresser: PlayerButtonPresser,
+    val detectsBriefStops: Boolean,
 ) {
     // TODO: Validate
     var observedPackageName: String? = activePlayback.targetPackageName
@@ -54,6 +56,9 @@ class PlaybackMonitor(
     private val pollRunnable = Runnable { pollMediaSessions() }
     // TODO: Validate
     private val lastReportedMediaTitleListener = LastReportedMediaTitleListener(mediaSessions)
+
+    // TODO: Validate
+    private val stoppedStateReportCounter = StoppedStateReportCounter()
 
     // TODO: Validate
     val isMonitoring: Boolean
@@ -127,7 +132,7 @@ class PlaybackMonitor(
             return
         }
         val persistedStreamingApp = persistedPlayback.targetPackageName?.let { persistedTargetPackageName ->
-            StreamingApps.installedAppWithPackageName(persistedTargetPackageName, applicationContext.packageManager)
+            StreamingApps.installedAppWithPackageName(persistedTargetPackageName, applicationContext)
         }
         if (persistedStreamingApp == null) {
             stopMonitoring()
@@ -151,6 +156,7 @@ class PlaybackMonitor(
     private fun stopPolling() {
         mainHandler.removeCallbacks(pollRunnable)
         lastReportedMediaTitleListener.stop()
+        stoppedStateReportCounter.stop()
         connectedNextEpisodeCountdown?.cancelSilently()
         monitoredPlayback?.playerButtonPresser?.close()
         monitoredPlayback = null
@@ -174,6 +180,7 @@ class PlaybackMonitor(
                 playbackEndRules = playbackEndRules,
             ),
             playerButtonPresser = PlayerButtonPresser(monitoredStreamingApp, localAppStorage),
+            detectsBriefStops = playbackEndRules.any { it is P3StoppedSession && it.detectsBriefStops },
         )
         mainHandler.postDelayed(pollRunnable, POLL_INTERVAL)
     }
@@ -216,8 +223,14 @@ class PlaybackMonitor(
         val observation = if (playerWithoutMediaSession != null) {
             targetPackageName?.let { playerWithoutMediaSessionPlayback.mediaSessionObservationOfPlayer(it, playerWithoutMediaSession) }
         } else {
-            observedController?.let(::mediaSessionObservationOfController)
-                ?.let(lastReportedMediaTitleListener::observationWithLastReportedMediaTitle)
+            observedController?.let { mediaController ->
+                val sessionObservation = mediaSessionObservationOfController(mediaController)
+                if (polledPlayback.detectsBriefStops) {
+                    stoppedStateReportCounter.observationWithStoppedStateReportCount(mediaController, sessionObservation)
+                } else {
+                    sessionObservation
+                }
+            }?.let(lastReportedMediaTitleListener::observationWithLastReportedMediaTitle)
         }
         val endDetector = polledPlayback.endDetector
         val hadStartedPlaying = endDetector.hasStartedPlaying

@@ -4,10 +4,13 @@ import android.net.Uri
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.endrules.P2MediaIdChange
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
+import com.streamchanneler.app.playback.endrules.P6ReachedReportedEnd
 import com.streamchanneler.app.profiles.P1AccessibilityClickedProfileScreen
+import com.streamchanneler.app.profiles.pinFieldWithViewId
 import com.streamchanneler.app.profiles.P2PinKeysOnScreen
 import com.streamchanneler.app.screenautomation.ViewIdAndTextOnScreen
 import com.streamchanneler.app.screenautomation.ViewIdOnScreen
+import com.streamchanneler.app.screenautomation.ViewIdWithTextInsideOnScreen
 
 // TODO: Validate
 private fun episodeAppLink(video: GuideVideo): String {
@@ -46,6 +49,7 @@ val crunchyrollSite = StreamingSite(
     apps = listOf(
         StreamingApp(
             packageName = "com.crunchyroll.crunchyroid",
+            isSupportedDevice = ::isTelevision,
             appLink = ::episodeAppLink,
             playbackEndRules = {
                 listOf(
@@ -70,6 +74,28 @@ val crunchyrollSite = StreamingSite(
                 profileNameFromDescription = Regex("""^(.+) profile\. Button\."""),
             ),
             pinEntry = pinEntry,
+        ),
+        // The phone app. It has no appLink because it ignores crunchyroll://episode links but opens the website's links.
+        StreamingApp(
+            packageName = "com.crunchyroll.crunchyroid",
+            isSupportedDevice = ::isNotTelevision,
+            playbackEndRules = {
+                listOf(
+                    // The next episode started.
+                    P2MediaIdChange(),
+                    // Nothing plays next, because this was the last episode or Crunchyroll's Autoplay setting is off. The
+                    // player then pauses up to 0.94 seconds before the end of the length it reports.
+                    P6ReachedReportedEnd(endsWhenPausedNearEnd = true),
+                )
+            },
+            skipIntroButton = ViewIdWithTextInsideOnScreen(viewId = "skip_segment_button", textInsideView = "SKIP INTRO"),
+            skipCreditsButton = ViewIdWithTextInsideOnScreen(viewId = "skip_segment_button", textInsideView = "SKIP CREDITS"),
+            // The description of a profile is only its name, so every described button on other screens would match too.
+            profileScreen = P1AccessibilityClickedProfileScreen(
+                profileNameFromDescription = Regex("""^(?!Add Profile$)(.+)$"""),
+                profileScreenViewId = "switch_profile_screen",
+            ),
+            pinEntry = pinFieldWithViewId("profile_pin_input_field"),
         ),
     ),
 )

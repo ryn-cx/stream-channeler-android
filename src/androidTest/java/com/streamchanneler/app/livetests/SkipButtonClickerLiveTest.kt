@@ -147,7 +147,7 @@ class SkipButtonClickerLiveTest {
 
     // TODO: Validate
     private fun logShowingButtonChanges(frontPackageName: String, isNewAppInFront: Boolean) {
-        val frontStreamingApp = StreamingApps.installedAppWithPackageName(frontPackageName, targetContext.packageManager) ?: return
+        val frontStreamingApp = StreamingApps.installedAppWithPackageName(frontPackageName, targetContext) ?: return
         if (isNewAppInFront) reportStatus("$frontPackageName is in front. Logging which of its buttons show, without pressing them.")
         val buttonByLabel = PlayerButtonKind.entries.mapNotNull { playerButtonKind ->
             playerButtonKind.onScreenElementOfStreamingApp(frontStreamingApp)?.let { playerButtonKind.label to it }
@@ -167,7 +167,7 @@ class SkipButtonClickerLiveTest {
 
     // TODO: Validate
     private fun checkForEndsInFrontApp(frontPackageName: String) {
-        val frontStreamingApp = StreamingApps.installedAppWithPackageName(frontPackageName, targetContext.packageManager) ?: return
+        val frontStreamingApp = StreamingApps.installedAppWithPackageName(frontPackageName, targetContext) ?: return
         val frontAppEndDetection = liveEndDetectionByPackageName.getOrPut(frontPackageName) {
             LiveEndDetection(targetContext, frontStreamingApp, frontPackageName, videoDuration, ::reportStatus)
         }
@@ -176,7 +176,7 @@ class SkipButtonClickerLiveTest {
 
     // TODO: Validate
     private fun dismissNextEpisodeCardIfShowing(frontPackageName: String) {
-        val frontStreamingApp = StreamingApps.installedAppWithPackageName(frontPackageName, targetContext.packageManager)
+        val frontStreamingApp = StreamingApps.installedAppWithPackageName(frontPackageName, targetContext)
         val nextEpisodeAutoplayCanceller = nextEpisodeAutoplayCancellerByPackageName.getOrPut(frontPackageName) {
             frontStreamingApp?.let(NextEpisodeAutoplayCanceller::ofStreamingApp)
         }
@@ -252,7 +252,7 @@ class SkipButtonClickerLiveTest {
 
     // TODO: Validate
     private fun skipButtonClickCheckOfFrontApp(frontPackageName: String, isNewAppInFront: Boolean): (() -> PlayerButtonKind?)? {
-        val frontStreamingApp = StreamingApps.installedAppWithPackageName(frontPackageName, targetContext.packageManager)
+        val frontStreamingApp = StreamingApps.installedAppWithPackageName(frontPackageName, targetContext)
         val clickShowingSkipButton = skipButtonClickCheckByPackageName.getOrPut(frontPackageName) {
             frontStreamingApp?.let { skipButtonClickCheck(it, frontPackageName) }
         }

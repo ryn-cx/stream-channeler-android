@@ -28,6 +28,7 @@ val plutoTvSite = StreamingSite(
         // TODO: Validate
         StreamingApp(
             packageName = "tv.pluto.android",
+            isSupportedDevice = ::isTelevision,
             isSupportedVersion = { installedVersionName -> !isLeanbackVersion(installedVersionName) },
             appLink = ::videoAppLink,
             // Pluto has ads but the media title does not change.
@@ -48,6 +49,19 @@ val plutoTvSite = StreamingSite(
             nextEpisodeCard = NextEpisodeCard(
                 shownElement = ViewIdOnScreen(viewId = "tv.pluto.android:id/countdown_title"),
                 autoplayCancelButtons = listOf(ViewIdOnScreen(viewId = "tv.pluto.android:id/watch_credit_button")),
+            ),
+        ),
+        // TODO: Validate
+        // The phone app.
+        StreamingApp(
+            packageName = "tv.pluto.android",
+            isSupportedDevice = ::isNotTelevision,
+            appLink = ::videoAppLink,
+            playerWithoutMediaSession = paramountPhonePlayer("tv.pluto.android"),
+            playbackEndRules = { paramountPhonePlaybackEndRules("tv.pluto.android") },
+            nextEpisodeCard = NextEpisodeCard(
+                shownElement = ViewIdOnScreen(viewId = "tv.pluto.android:id/upNextCard"),
+                autoplayCancelButtons = listOf(ViewIdOnScreen(viewId = "tv.pluto.android:id/upNextCloseButton")),
             ),
         ),
     ),

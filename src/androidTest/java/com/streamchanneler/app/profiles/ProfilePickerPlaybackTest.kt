@@ -52,7 +52,9 @@ class ProfilePickerPlaybackTest(private val streamingAppKey: String) {
         val settingsKey = SETTINGS_KEY_BY_STREAMING_APP_KEY[streamingAppKey] ?: throw AssertionError(
             "$streamingAppKey isn't a streaming app these tests know. Use one of ${SETTINGS_KEY_BY_STREAMING_APP_KEY.keys.joinToString(", ")}",
         )
-        val testedStreamingApp = StreamingApps.all.first { it.site.pluginKey == settingsKey }
+        val streamingAppsOfTestedSite = StreamingApps.all.filter { it.site.pluginKey == settingsKey }
+        val testedStreamingApp = streamingAppsOfTestedSite.firstOrNull { it.isInstalled(targetContext) }
+            ?: streamingAppsOfTestedSite.first()
         testedStreamingAppHasProfileScreen = testedStreamingApp.profileScreen != null
         streamingAppTestSecrets = StreamingAppTestSecrets.readSecretsOfStreamingApp(streamingAppKey)
         StreamingTestDevice.clearLog()
@@ -117,7 +119,7 @@ class ProfilePickerPlaybackTest(private val streamingAppKey: String) {
             val streamingAppLaunchIntent = targetContext.packageManager.getLeanbackLaunchIntentForPackage(streamingPackageName)
                 ?: targetContext.packageManager.getLaunchIntentForPackage(streamingPackageName)
             targetContext.startActivity(streamingAppLaunchIntent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            targetContext.streamChannelerApp.profilePicker.arm(StreamingApps.installedAppWithPackageName(streamingPackageName, targetContext.packageManager))
+            targetContext.streamChannelerApp.profilePicker.arm(StreamingApps.installedAppWithPackageName(streamingPackageName, targetContext))
         }
         stageTimeline.recordStage(APP_OPENED_STAGE_NAME)
     }

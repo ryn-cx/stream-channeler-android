@@ -53,6 +53,10 @@ sealed interface StreamingPinEntry
 // TODO: Validate
 data class P1AccessibilityClickedProfileScreen(
     val profileNameFromDescription: Regex,
+    // Profiles are only looked for while a view with this ID is showing.
+    val profileScreenViewId: String? = null,
+    // Profiles that overlap vertically count as one row, even if their tops are at different heights.
+    val hasUnevenProfileRows: Boolean = false,
     val playButtonOnScreen: PlayButtonOnScreen? = null,
 ) : StreamingProfileScreen
 
@@ -92,6 +96,23 @@ class ProfileList(private val direction: ProfileListDirection) {
 fun interface P2PinKeysOnScreen : StreamingPinEntry {
     // TODO: Validate
     fun pinKeyNodes(windowNodes: List<AccessibilityNodeInfo>): List<AccessibilityNodeInfo>
+}
+
+// TODO: Validate
+/** A PIN screen with a text field that the whole PIN is typed into. */
+fun interface P1PinFieldOnScreen : StreamingPinEntry {
+    // TODO: Validate
+    /** The text of the button that is clicked after the PIN has been typed, or null to click nothing. */
+    val submitButtonText: String?
+        get() = null
+
+    // TODO: Validate
+    fun pinFieldNode(windowNodes: List<AccessibilityNodeInfo>): AccessibilityNodeInfo?
+}
+
+// TODO: Validate
+fun pinFieldWithViewId(pinFieldViewId: String) = P1PinFieldOnScreen { windowNodes ->
+    windowNodes.firstOrNull { windowNode -> windowNode.viewIdResourceName == pinFieldViewId }
 }
 
 // TODO: Validate

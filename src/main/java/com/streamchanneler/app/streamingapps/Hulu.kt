@@ -2,12 +2,17 @@ package com.streamchanneler.app.streamingapps
 
 import android.view.KeyEvent
 import com.streamchanneler.app.playback.endrules.P3StoppedSession
+import com.streamchanneler.app.playback.endrules.P5PositionReset
+import com.streamchanneler.app.profiles.P1AccessibilityClickedProfileScreen
 import com.streamchanneler.app.profiles.P2RemoteButtonProfileScreen
+import com.streamchanneler.app.screenautomation.ScreenRegion
 import com.streamchanneler.app.screenautomation.ScreenshotButton
 import com.streamchanneler.app.screenautomation.ScreenshotMenu
 import com.streamchanneler.app.screenautomation.TextScreenSignature
-import com.streamchanneler.app.screenautomation.ScreenRegion
+import com.streamchanneler.app.screenautomation.ViewIdAndTextOnScreen
+import com.streamchanneler.app.screenautomation.ViewIdOnScreen
 
+// TODO: Validate
 val huluSite = StreamingSite(
     pluginKey = "Hulu",
     apps = listOf(
@@ -54,6 +59,21 @@ val huluSite = StreamingSite(
                         textRegion = ScreenRegion(100, 320, 1240, 430),
                     ),
                 ),
+            ),
+        ),
+        // TODO: Validate
+        // The phone app.
+        StreamingApp(
+            packageName = "com.hulu.plus",
+            appLink = { video -> addWwwToUrl(video.url) },
+            // The media session never has a title or a media ID, and it keeps playing when the next video starts. Hulu always
+            // plays something else afterwards, even after a movie or the last episode of a series.
+            playbackEndRules = { listOf(P5PositionReset()) },
+            nextEpisodeCard = NextEpisodeCard(shownElement = ViewIdOnScreen(viewId = "com.hulu.plus:id/end_card_timer")),
+            skipIntroButton = ViewIdAndTextOnScreen(viewId = "com.hulu.plus:id/skip_intro_button", viewText = "SKIP INTRO"),
+            skipRecapButton = ViewIdAndTextOnScreen(viewId = "com.hulu.plus:id/skip_intro_button", viewText = "SKIP RECAP"),
+            profileScreen = P1AccessibilityClickedProfileScreen(
+                profileNameFromDescription = Regex("""^(?!Add New Profile$)(.+) Profile$"""),
             ),
         ),
     ),

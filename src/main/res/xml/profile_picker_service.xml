@@ -9,4 +9,4 @@
     android:canTakeScreenshot="true"
     android:description="@string/profile_picker_description"
     android:notificationTimeout="250"
-    android:packageNames="com.amazon.amazonvideo.livingroom,com.cbs.ott,com.crunchyroll.crunchyroid,com.disney.disneyplus,com.hulu.livingroomplus,com.netflix.ninja,com.peacocktv.peacockandroid,com.twentyfouri.androidtv.hidive,com.wbd.stream,jp.or.nhk.nhkworld.tv,tv.pluto.android" />
+    android:packageNames="com.amazon.amazonvideo.livingroom,com.amazon.avod.thirdpartyclient,com.cbs.app,com.cbs.ott,com.crunchyroll.crunchyroid,com.disney.disneyplus,com.hulu.livingroomplus,com.hulu.plus,com.netflix.mediaclient,com.netflix.ninja,com.peacocktv.peacockandroid,com.twentyfouri.androidtv.hidive,com.wbd.stream,jp.or.nhk.nhkworld.tv,tv.pluto.android" />

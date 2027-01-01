@@ -1,6 +1,7 @@
 // TODO: Validate
 package com.streamchanneler.app.profiles
 
+import android.os.Bundle
 import android.os.Handler
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
@@ -44,7 +45,7 @@ class AccessibilityClickedProfilePicker(
             waitForNextScreenAfterProfileClick(armedSession, profileScreen, waitsForPinScreen = savedProfile.entersPin)
             return
         }
-        if (savedProfile.entersPin && pinKeyNodesOnScreen(windowNodes, armedSession).isNotEmpty()) {
+        if (savedProfile.entersPin && isPinScreenShowing(windowNodes, armedSession)) {
             enterPinAfterPinScreenLoads(armedSession, savedProfile.pinToEnter)
             return
         }
@@ -148,8 +149,12 @@ class AccessibilityClickedProfilePicker(
     private fun describedProfiles(
         windowNodes: List<AccessibilityNodeInfo>,
         profileScreen: P1AccessibilityClickedProfileScreen,
-    ): List<DescribedProfile> =
-        windowNodes
+    ): List<DescribedProfile> {
+        val profileScreenViewId = profileScreen.profileScreenViewId
+        val isProfileScreenShowing = profileScreenViewId == null ||
+            windowNodes.any { windowNode -> windowNode.viewIdResourceName == profileScreenViewId }
+        if (!isProfileScreenShowing) return emptyList()
+        return windowNodes
             .mapNotNull { windowNode ->
                 val nodeDescription = windowNode.contentDescription?.toString() ?: return@mapNotNull null
                 val describedProfileName = profileScreen.profileNameFromDescription.find(nodeDescription)?.groupValues?.get(1)
@@ -158,6 +163,7 @@ class AccessibilityClickedProfilePicker(
                     ?.let { profileClickTarget -> DescribedProfile(profileClickTarget, describedProfileName.trim()) }
             }
             .distinctBy { describedProfile -> describedProfile.clickTarget }
+    }
 
     // TODO: Validate
     private fun savedProfileClickTarget(
@@ -169,16 +175,34 @@ class AccessibilityClickedProfilePicker(
         return when {
             savedProfile.name.isNotEmpty() -> describedProfiles
                 .firstOrNull { describedProfile -> describedProfile.name.equals(savedProfile.name, ignoreCase = true) }
-            savedProfile.number > 0 -> describedProfiles
-                .sortedWith(
-                    compareBy(
-                        { describedProfile -> describedProfile.clickTarget.boundsOnScreen.top },
-                        { describedProfile -> describedProfile.clickTarget.boundsOnScreen.left },
-                    ),
-                )
-                .getOrNull(savedProfile.number - 1)
+            savedProfile.number > 0 -> profilesInReadingOrder(describedProfiles, profileScreen).getOrNull(savedProfile.number - 1)
             else -> describedProfiles.firstOrNull { describedProfile -> describedProfile.clickTarget.isFocused }
         }?.clickTarget
+    }
+
+    // TODO: Validate
+    private fun profilesInReadingOrder(
+        describedProfiles: List<DescribedProfile>,
+        profileScreen: P1AccessibilityClickedProfileScreen,
+    ): List<DescribedProfile> {
+        if (!profileScreen.hasUnevenProfileRows) {
+            return describedProfiles.sortedWith(
+                compareBy(
+                    { describedProfile -> describedProfile.clickTarget.boundsOnScreen.top },
+                    { describedProfile -> describedProfile.clickTarget.boundsOnScreen.left },
+                ),
+            )
+        }
+        val profileRows = mutableListOf<MutableList<DescribedProfile>>()
+        for (describedProfile in describedProfiles.sortedBy { it.clickTarget.boundsOnScreen.centerY() }) {
+            val lastRowBounds = profileRows.lastOrNull()?.first()?.clickTarget?.boundsOnScreen
+            if (lastRowBounds != null && describedProfile.clickTarget.boundsOnScreen.centerY() < lastRowBounds.bottom) {
+                profileRows.last().add(describedProfile)
+            } else {
+                profileRows.add(mutableListOf(describedProfile))
+            }
+        }
+        return profileRows.flatMap { profileRow -> profileRow.sortedBy { it.clickTarget.boundsOnScreen.left } }
     }
 
     // TODO: Validate
@@ -187,6 +211,20 @@ class AccessibilityClickedProfilePicker(
         armedSession: ProfilePickerSession,
         profilePin: String,
     ): Boolean {
+        val pinFieldNode = pinFieldNodeOnScreen(windowNodes, armedSession)
+        if (pinFieldNode != null) {
+            showStep(armedSession, "Entering the PIN")
+            armedSession.markPinEntered()
+            armedSession.pauseDetection()
+            val typedPinArguments = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, profilePin)
+            }
+            if (!pinFieldNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, typedPinArguments)) {
+                Log.w(PROFILE_PICKER_TAG, "${armedSession.streamingSiteName} didn't accept the typed PIN")
+            }
+            clickPinSubmitButtonAfterDelay(armedSession)
+            return true
+        }
         val pinKeyNodes = pinKeyNodesOnScreen(windowNodes, armedSession)
         if (pinKeyNodes.isEmpty()) return false
         val digitToKeyNode = pinKeyNodes.associateBy { it.text?.toString()?.trim() }
@@ -203,6 +241,24 @@ class AccessibilityClickedProfilePicker(
             )
         }
         return true
+    }
+
+    // TODO: Validate
+    private fun clickPinSubmitButtonAfterDelay(armedSession: ProfilePickerSession) {
+        val submitButtonText = (armedSession.armedStreamingApp.pinEntry as? P1PinFieldOnScreen)?.submitButtonText ?: return
+        mainHandler.postDelayed(
+            {
+                if (!armedSession.isArmed) return@postDelayed
+                val windowNodes = flattenNodes(activeWindowRootNode() ?: return@postDelayed)
+                val submitButtonClickTarget = windowNodes
+                    .firstOrNull { windowNode -> windowNode.text?.toString() == submitButtonText }
+                    ?.let { submitButtonNode -> clickableNodeCovering(submitButtonNode, windowNodes) }
+                if (submitButtonClickTarget?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) {
+                    Log.w(PROFILE_PICKER_TAG, "${armedSession.streamingSiteName} didn't accept the $submitButtonText click")
+                }
+            },
+            PIN_SUBMIT_DELAY,
+        )
     }
 
     // TODO: Validate
@@ -242,6 +298,17 @@ class AccessibilityClickedProfilePicker(
     }
 
     // TODO: Validate
+    private fun isPinScreenShowing(windowNodes: List<AccessibilityNodeInfo>, armedSession: ProfilePickerSession): Boolean =
+        pinFieldNodeOnScreen(windowNodes, armedSession) != null || pinKeyNodesOnScreen(windowNodes, armedSession).isNotEmpty()
+
+    // TODO: Validate
+    private fun pinFieldNodeOnScreen(
+        windowNodes: List<AccessibilityNodeInfo>,
+        armedSession: ProfilePickerSession,
+    ): AccessibilityNodeInfo? =
+        (armedSession.armedStreamingApp.pinEntry as? P1PinFieldOnScreen)?.pinFieldNode(windowNodes)
+
+    // TODO: Validate
     private fun pinKeyNodesOnScreen(
         windowNodes: List<AccessibilityNodeInfo>,
         armedSession: ProfilePickerSession,
@@ -258,6 +325,9 @@ class AccessibilityClickedProfilePicker(
 
         // TODO: Validate
         const val PIN_SCREEN_LOAD_TIME = 1_000L
+
+        // TODO: Validate
+        const val PIN_SUBMIT_DELAY = 500L
 
         // TODO: Validate
         const val DETECTION_PAUSE_AFTER_CLICK = 2_000L

@@ -43,7 +43,7 @@ object StreamingAppLauncher {
             return playVideoResult.Failed("Only custom media saved as an https link can be played.")
         }
 
-        val installedStreamingApp = streamingSite.apps.firstOrNull { it.isInstalled(context.packageManager) }
+        val installedStreamingApp = streamingSite.apps.firstOrNull { it.isInstalled(context) }
             ?: return playVideoResult.Failed("Install ${streamingSite.pluginKey} to play this video.")
 
         return playVideoInApp(context, installedStreamingApp, video)

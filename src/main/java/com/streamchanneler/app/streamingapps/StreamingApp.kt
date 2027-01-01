@@ -1,7 +1,10 @@
 // TODO: Validate
 package com.streamchanneler.app.streamingapps
 
+import android.app.UiModeManager
+import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import com.streamchanneler.app.data.GuideVideo
 import com.streamchanneler.app.playback.PlayerWithoutMediaSession
 import com.streamchanneler.app.playback.endrules.PlaybackEndRule
@@ -12,8 +15,16 @@ import com.streamchanneler.app.screenautomation.ScreenshotButton
 import com.streamchanneler.app.screenautomation.ScreenshotMenu
 
 // TODO: Validate
+fun isTelevision(context: Context): Boolean =
+    context.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+
+// TODO: Validate
+fun isNotTelevision(context: Context): Boolean = !isTelevision(context)
+
+// TODO: Validate
 data class StreamingApp(
     val packageName: String,
+    val isSupportedDevice: (context: Context) -> Boolean = { true },
     val isSupportedVersion: (installedVersionName: String) -> Boolean = { true },
     val launchExtras: Map<String, String> = emptyMap(),
     val launchMimeType: String? = null,
@@ -42,9 +53,10 @@ data class StreamingApp(
 
     // TODO: Validate
     /** Returns whether the device has this app installed in a version that this entry covers. */
-    fun isInstalled(packageManager: PackageManager): Boolean {
+    fun isInstalled(context: Context): Boolean {
+        if (!isSupportedDevice(context)) return false
         val installedVersionName = try {
-            packageManager.getPackageInfo(packageName, 0).versionName
+            context.packageManager.getPackageInfo(packageName, 0).versionName
         } catch (_: PackageManager.NameNotFoundException) {
             return false
         }
@@ -66,6 +78,6 @@ object StreamingApps {
     val all = ALL_STREAMING_SITES.flatMap { streamingSite -> streamingSite.apps }
 
     // TODO: Validate
-    fun installedAppWithPackageName(packageName: String, packageManager: PackageManager): StreamingApp? =
-        all.firstOrNull { it.packageName == packageName && it.isInstalled(packageManager) }
+    fun installedAppWithPackageName(packageName: String, context: Context): StreamingApp? =
+        all.firstOrNull { it.packageName == packageName && it.isInstalled(context) }
 }
