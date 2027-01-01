@@ -123,15 +123,28 @@ class VideoPlayer(
     fun endPlayback(playbackOutcome: PlaybackOutcome): VideoEndResult? {
         val endedPlayback = playbackMonitor.readActivePlayback() ?: return null
         val videoEndResult = when {
-            playbackOutcome != PlaybackOutcome.FINISHED -> VideoEndResult.StoppedEarly(endedPlayback)
-            localAppStorage.afterVideoEnds != AfterVideoEnds.PLAY_NEXT_VIDEO -> VideoEndResult.Finished(endedPlayback)
-            else -> nextVideoInPlayedOrLatestOrder(endedPlayback, guideRepository.findChannel(endedPlayback.channelId))
+            playbackOutcome == PlaybackOutcome.LEFT_EARLY -> VideoEndResult.StoppedEarly(endedPlayback)
+            playbackOutcome == PlaybackOutcome.FINISHED && localAppStorage.afterVideoEnds != AfterVideoEnds.PLAY_NEXT_VIDEO ->
+                VideoEndResult.Finished(endedPlayback)
+            playbackOutcome == PlaybackOutcome.CHOSE_PREVIOUS_EPISODE ->
+                previousVideoBefore(endedPlayback)
+                    ?.let { VideoEndResult.PlayNext(endedPlayback, it) }
+                    ?: VideoEndResult.StoppedEarly(endedPlayback)
+            else -> nextVideoAfter(endedPlayback)
                 ?.let { VideoEndResult.PlayNext(endedPlayback, it) }
                 ?: VideoEndResult.NoMoreVideos(endedPlayback)
         }
         if (videoEndResult !is VideoEndResult.PlayNext) UpNextAnnouncer.shutdown()
         return videoEndResult
     }
+
+    // TODO: Validate
+    fun nextVideoAfter(activePlayback: ActivePlayback): NextVideo? =
+        nextVideoInPlayedOrLatestOrder(activePlayback, guideRepository.findChannel(activePlayback.channelId))
+
+    // TODO: Validate
+    fun previousVideoBefore(activePlayback: ActivePlayback): NextVideo? =
+        previousVideoInPlayedOrder(activePlayback, guideRepository.findChannel(activePlayback.channelId))
 
     // TODO: Validate
     fun declineNextVideo() = UpNextAnnouncer.shutdown()
@@ -166,14 +179,24 @@ class VideoPlayer(
 }
 
 // TODO: Validate
+private fun playedChannelOfPlayback(activePlayback: ActivePlayback, latestChannel: GuideChannel?): GuideChannel = GuideChannel(
+    id = activePlayback.channelId,
+    name = activePlayback.channelName,
+    number = null,
+    defaultOrder = latestChannel?.defaultOrder,
+    videos = activePlayback.channelVideos,
+)
+
+// TODO: Validate
+fun previousVideoInPlayedOrder(activePlayback: ActivePlayback, latestChannel: GuideChannel?): NextVideo? =
+    activePlayback.channelVideos
+        .takeWhile { it.episodeId != activePlayback.playingEpisodeId }
+        .lastOrNull()
+        ?.let { previousVideo -> NextVideo(playedChannelOfPlayback(activePlayback, latestChannel), previousVideo) }
+
+// TODO: Validate
 fun nextVideoInPlayedOrLatestOrder(endedPlayback: ActivePlayback, latestChannel: GuideChannel?): NextVideo? {
-    val playedChannel = GuideChannel(
-        id = endedPlayback.channelId,
-        name = endedPlayback.channelName,
-        number = null,
-        defaultOrder = latestChannel?.defaultOrder,
-        videos = endedPlayback.channelVideos,
-    )
+    val playedChannel = playedChannelOfPlayback(endedPlayback, latestChannel)
     nextPlayableVideo(playedChannel, endedPlayback.playingEpisodeId)?.let { return NextVideo(playedChannel, it) }
     return latestChannel?.let { latestGuideChannel ->
         nextPlayableVideo(latestGuideChannel, endedPlayback.playingEpisodeId)?.let { NextVideo(latestGuideChannel, it) }

@@ -873,7 +873,7 @@ class GuideActivity :
         outcomeIntent.removeExtra(PlaybackMonitor.EXTRA_PLAYBACK_OUTCOME)
         val videoEndResult = app.videoPlayer.endPlayback(playbackOutcome) ?: return
         val endedPlayback = videoEndResult.endedPlayback
-        if (videoEndResult !is VideoEndResult.StoppedEarly) markFinishedVideoCompletedIfEnabled(endedPlayback)
+        if (playbackOutcome == PlaybackOutcome.FINISHED) markFinishedVideoCompletedIfEnabled(endedPlayback)
         val endedVideoTitle =
             endedPlayback.playingVideo?.guideButtonTitles(app.localAppStorage.episodeTitleChoice)?.titleName ?: "the video"
         hasAppliedInitialFocus = true
@@ -885,16 +885,20 @@ class GuideActivity :
             is VideoEndResult.StoppedEarly -> showStatusMessage("Stopped watching $endedVideoTitle.")
             is VideoEndResult.Finished -> showStatusMessage("Finished $endedVideoTitle.")
             is VideoEndResult.PlayNext ->
-                playNextVideo(videoEndResult.nextVideo.channel, videoEndResult.nextVideo.video)
+                playNextVideo(
+                    videoEndResult.nextVideo.channel,
+                    videoEndResult.nextVideo.video,
+                    isChosenByViewer = playbackOutcome != PlaybackOutcome.FINISHED,
+                )
             is VideoEndResult.NoMoreVideos ->
                 showStatusMessage("That was the last video loaded for ${endedPlayback.channelName ?: "this channel"}.")
         }
     }
 
     // TODO: Validate
-    private fun playNextVideo(channel: GuideChannel, nextVideo: GuideVideo) {
+    private fun playNextVideo(channel: GuideChannel, nextVideo: GuideVideo, isChosenByViewer: Boolean) {
         guideGridView.focusEpisode(channel.id, nextVideo.episodeId)
-        if (!app.localAppStorage.showsUpNextInformation) {
+        if (isChosenByViewer || !app.localAppStorage.showsUpNextInformation) {
             launchVideo(channel, nextVideo)
             return
         }

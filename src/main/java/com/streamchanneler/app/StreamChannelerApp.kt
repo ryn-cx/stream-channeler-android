@@ -12,6 +12,7 @@ import com.streamchanneler.app.data.secrets.EncryptedSecretsRepository
 import com.streamchanneler.app.mediasessions.MediaSessions
 import com.streamchanneler.app.mediasessions.MediaSessionsNotification
 import com.streamchanneler.app.playback.NextEpisodeCountdown
+import com.streamchanneler.app.playback.PlaybackMenu
 import com.streamchanneler.app.playback.PlaybackMonitor
 import com.streamchanneler.app.playback.PlaybackWatcherService
 import com.streamchanneler.app.playback.PlayerWithoutMediaSessionPlayback
@@ -92,6 +93,9 @@ class StreamChannelerApp : Application() {
             foregroundActivityTracker,
             NextEpisodeCountdown(screenAutomationService, playbackMonitor),
             ProfilePickerAutomation(screenAutomationService, profilePicker, localAppStorage, mediaSessions),
+            // ScreenAutomationService asks the features in this order, so Back cancels a countdown or the profile picker
+            // before it opens the playback menu.
+            PlaybackMenu(screenAutomationService, playbackMonitor, videoPlayer, localAppStorage),
         )
 }
 

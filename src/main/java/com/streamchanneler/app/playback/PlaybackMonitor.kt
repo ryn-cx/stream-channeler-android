@@ -76,6 +76,28 @@ class PlaybackMonitor(
     }
 
     // TODO: Validate
+    private var connectedPlaybackMenu: PlaybackMenu? = null
+
+    // TODO: Validate
+    fun connectPlaybackMenu(connectingPlaybackMenu: PlaybackMenu) {
+        connectedPlaybackMenu = connectingPlaybackMenu
+    }
+
+    // TODO: Validate
+    fun disconnectPlaybackMenu(disconnectingPlaybackMenu: PlaybackMenu) {
+        if (connectedPlaybackMenu === disconnectingPlaybackMenu) connectedPlaybackMenu = null
+    }
+
+    // TODO: Validate
+    val monitoredActivePlayback: ActivePlayback?
+        get() = monitoredPlayback?.activePlayback
+
+    // TODO: Validate
+    /** Whether the monitored video has started playing and its streaming app is the app on the screen. */
+    val isMonitoredVideoInFront: Boolean
+        get() = monitoredPlayback?.hasSeenPlayingAppInFront == true
+
+    // TODO: Validate
     fun startMonitoring(activePlayback: ActivePlayback, monitoredStreamingApp: StreamingApp) {
         val playbackToMonitor = activePlayback.copy(isMonitoring = true)
         saveActivePlayback(playbackToMonitor)
@@ -131,6 +153,7 @@ class PlaybackMonitor(
         connectedNextEpisodeCountdown?.cancelSilently()
         monitoredPlayback?.playerButtonPresser?.close()
         monitoredPlayback = null
+        connectedPlaybackMenu?.onMonitoredVideoInFrontChanged()
     }
 
     // TODO: Validate
@@ -224,7 +247,10 @@ class PlaybackMonitor(
         val playingAppPackageName = playbackStartedPackageName ?: return false
         val foregroundPackageName = ScreenAutomationService.foregroundPackageName ?: return false
         if (foregroundPackageName == playingAppPackageName) {
-            polledPlayback.hasSeenPlayingAppInFront = true
+            if (!polledPlayback.hasSeenPlayingAppInFront) {
+                polledPlayback.hasSeenPlayingAppInFront = true
+                connectedPlaybackMenu?.onMonitoredVideoInFrontChanged()
+            }
             return false
         }
         return polledPlayback.hasSeenPlayingAppInFront
@@ -242,6 +268,7 @@ class PlaybackMonitor(
             pauseAndReturnToGuideAsFinished(observedController)
             return
         }
+        connectedPlaybackMenu?.close()
         nextEpisodeCountdown.start(
             nextEpisodeCountdownLength,
             onCountdownFinished = { pauseAndReturnToGuideAsFinished(observedController) },
@@ -256,6 +283,14 @@ class PlaybackMonitor(
     private fun pauseAndReturnToGuideAsFinished(observedController: MediaController?) {
         runCatching { observedController?.transportControls?.pause() }
         returnToGuide(PlaybackOutcome.FINISHED)
+    }
+
+    // TODO: Validate
+    fun pauseAndReturnToGuide(playbackOutcome: PlaybackOutcome) {
+        val playingController =
+            mediaSessions.activeMediaControllers()?.firstOrNull { it.packageName == playbackStartedPackageName }
+        runCatching { playingController?.transportControls?.pause() }
+        returnToGuide(playbackOutcome)
     }
 
     // TODO: Validate
@@ -322,6 +357,8 @@ class PlaybackMonitor(
 enum class PlaybackOutcome {
     FINISHED,
     LEFT_EARLY,
+    CHOSE_NEXT_EPISODE,
+    CHOSE_PREVIOUS_EPISODE,
     ;
 
     // TODO: Validate

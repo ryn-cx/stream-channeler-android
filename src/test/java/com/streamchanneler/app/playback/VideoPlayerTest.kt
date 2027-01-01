@@ -72,4 +72,21 @@ class VideoPlayerTest {
         assertNull(nextVideoInPlayedOrLatestOrder(endedActivePlayback(listOf("a", "b"), endedEpisodeId = "b"), latestGuideChannelWithEpisodes(listOf("a", "b"))))
         assertNull(nextVideoInPlayedOrLatestOrder(endedActivePlayback(listOf("a", "b"), endedEpisodeId = "b"), latestChannel = null))
     }
+
+    // TODO: Validate
+    @Test
+    fun findsThePreviousEpisodeInTheOrderSavedAtLaunch() {
+        val previousVideo = previousVideoInPlayedOrder(
+            endedActivePlayback(listOf("a", "b", "c"), endedEpisodeId = "c"),
+            latestGuideChannelWithEpisodes(listOf("a", "c", "b")),
+        )
+        assertEquals("b", previousVideo?.video?.episodeId)
+        assertEquals(listOf("a", "b", "c"), previousVideo?.channel?.videos?.map { it.episodeId })
+    }
+
+    // TODO: Validate
+    @Test
+    fun hasNoPreviousVideoBeforeTheFirstEpisode() {
+        assertNull(previousVideoInPlayedOrder(endedActivePlayback(listOf("a", "b"), endedEpisodeId = "a"), latestChannel = null))
+    }
 }

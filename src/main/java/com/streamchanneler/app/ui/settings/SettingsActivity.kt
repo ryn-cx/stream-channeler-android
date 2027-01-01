@@ -178,6 +178,11 @@ class SettingsActivity : Activity() {
                 defaultValue = 0,
             ),
         )
+        addSwitchRow(
+            generalPanelColumn,
+            "Open a menu with Back while a video plays (stop monitoring in the menu to use Back in the streaming app)",
+            localAppStorage::opensPlaybackMenuWithBack,
+        )
         addSwitchRow(generalPanelColumn, "Mark started videos as watching", localAppStorage::marksStartedVideosWatched)
         addSwitchRow(generalPanelColumn, "Mark finished videos as completed", localAppStorage::marksFinishedVideosCompleted)
     }

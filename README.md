@@ -24,7 +24,7 @@ app that hosts it. Channels are created and edited on [Stream Channeler's websit
 3. Open **Settings** (Menu button) and turn on each permission under **Permissions**. Selecting a button opens the device's settings screen for it:
    - **Detect when videos end (notification access)**: lets the app tell when a video in a streaming app ends.
    - **Come back to the guide (display over other apps)**: lets the app return to the guide, or play the next video, when one ends.
-   - **Pick streaming profiles (accessibility)**: picks your profile and enters its PIN in streaming apps. It also presses skip buttons and cancels a streaming app's own next episode autoplay, which can involve taking screenshots of the streaming app to find them.
+   - **Pick streaming profiles (accessibility)**: picks your profile and enters its PIN in streaming apps. It also presses skip buttons and cancels a streaming app's own next episode autoplay, which can involve taking screenshots of the streaming app to find them. The menu that Back opens while a video plays needs it too.
 
    If a button does nothing, or the screen it opens doesn't list the app, use the advanced install and setup for that permission. Everything else still works without it.
 
@@ -120,11 +120,30 @@ video, when it ends. Any of these stops the watching, so nothing happens when yo
 - **Open Stream Channeler again**, from the home screen or recent apps.
 - **Switch to another app**, including the home screen. Opening a system panel
   over the video, such as quick settings or voice search, counts as switching apps.
+- **Press Back while the video plays** and choose **Stop monitoring** or **Return to guide**. See
+  [Playback menu](#playback-menu).
 - **Press Back during the "Playing the next episode" countdown**.
 - **Turn off notification access** for Stream Channeler, or sign out.
 
 Leaving the video for another screen of the streaming app, such as the show's page, counts as the video ending, so the
 next video plays after the countdown.
+
+## Playback menu
+
+Pressing Back on a remote or controller while a monitored video plays in a streaming app opens a menu:
+
+- **Stop monitoring** keeps the video playing, and nothing happens when it ends. Back then works normally in the streaming
+  app.
+- **Next episode** and **Previous episode** play another video from the channel. The video you leave is not marked as
+  completed.
+- **Return to guide** pauses the video and opens the guide.
+- **Close menu** closes the menu, and the app keeps monitoring the video.
+
+Pressing Back again also closes the menu. The streaming app does not receive Back until you choose **Stop monitoring**.
+The menu closes by itself after 8 seconds without a button press.
+
+The menu needs the accessibility and notification access permissions. It does not open for videos in Stream Channeler's own
+player, or with a phone's Back gesture. To turn it off, use **Open a menu with Back while a video plays** in Settings.
 
 ## Advanced Controls
 

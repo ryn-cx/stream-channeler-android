@@ -56,6 +56,9 @@ class LocalAppStorage(context: Context) {
     var showsUpNextInformation by booleanPreference(SHOWS_UP_NEXT_INFORMATION_KEY, defaultValue = false)
 
     // TODO: Validate
+    var opensPlaybackMenuWithBack by booleanPreference(OPENS_PLAYBACK_MENU_WITH_BACK_KEY, defaultValue = true)
+
+    // TODO: Validate
     var showsCondensedGuide by booleanPreference(SHOWS_CONDENSED_GUIDE_KEY, defaultValue = false)
 
     // TODO: Validate
@@ -381,6 +384,9 @@ class LocalAppStorage(context: Context) {
 
         // TODO: Validate
         const val SHOWS_UP_NEXT_INFORMATION_KEY = "showsUpNextInformation"
+
+        // TODO: Validate
+        const val OPENS_PLAYBACK_MENU_WITH_BACK_KEY = "opensPlaybackMenuWithBack"
 
         // TODO: Validate
         const val SHOWS_CONDENSED_GUIDE_KEY = "showsCondensedGuide"
