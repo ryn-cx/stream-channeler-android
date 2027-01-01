@@ -23,7 +23,7 @@ val youTubeSite = StreamingSite(
             profileScreen = P2RemoteButtonProfileScreen(
                 profileScreenSignature = TextScreenSignature(
                     shownText = "Watch as guest",
-                    textRegion = ScreenRegion(843, 912, 1077, 983),
+                    textRegion = ScreenRegion(843, 880, 1077, 983),
                 ),
             ),
             // The keypad is three rows of 1 to 9 with the 0 under the 7, and focus starts on 1.

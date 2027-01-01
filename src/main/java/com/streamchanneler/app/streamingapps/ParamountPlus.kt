@@ -39,7 +39,7 @@ val paramountPlusSite = StreamingSite(
             profileScreen = P2RemoteButtonProfileScreen(
                 profileScreenSignature = TextScreenSignature(
                     shownText = "Who's Watching?",
-                    textRegion = ScreenRegion(240, 112, 505, 167),
+                    textRegion = ScreenRegion(200, 40, 600, 240),
                 ),
             ),
         ),
