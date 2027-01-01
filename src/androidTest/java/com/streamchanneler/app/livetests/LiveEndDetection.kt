@@ -30,7 +30,9 @@ class LiveEndDetection(
 
     // TODO: Validate
     private val lastReportedMediaTitleListener =
-        LastReportedMediaTitleListener(streamChannelerApp.mediaSessions).apply { start(packageName) }
+        LastReportedMediaTitleListener(streamChannelerApp.mediaSessions).apply {
+            if (streamingApp.playbackEndRules().any { it is P1MediaTitleChange && it.detectsBriefTitles }) start(packageName)
+        }
 
     // TODO: Validate
     private var monitorEndDetector = endDetectorWithMonitorRules()

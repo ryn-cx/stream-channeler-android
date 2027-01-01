@@ -31,7 +31,8 @@ val plutoTvSite = StreamingSite(
             isSupportedVersion = { installedVersionName -> !isLeanbackVersion(installedVersionName) },
             appLink = ::videoAppLink,
             // Pluto has ads but the media title does not change.
-            playbackEndRules = { listOf(P1MediaTitleChange()) },
+            // Pluto TV only reports a video's title for about 0.1 seconds, when the video starts.
+            playbackEndRules = { listOf(P1MediaTitleChange(detectsBriefTitles = true)) },
             nextEpisodeCard = NextEpisodeCard(
                 shownElement = ViewIdOnScreen(viewId = "tv.pluto.android:id/nextEpsBtn"),
                 autoplayCancelKeyCodes = listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER),

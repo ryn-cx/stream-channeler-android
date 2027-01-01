@@ -13,6 +13,7 @@ import android.util.Log
 import com.streamchanneler.app.data.AfterVideoEnds
 import com.streamchanneler.app.data.LocalAppStorage
 import com.streamchanneler.app.mediasessions.MediaSessions
+import com.streamchanneler.app.playback.endrules.P1MediaTitleChange
 import com.streamchanneler.app.playback.endrules.P4OnScreenElementAppears
 import com.streamchanneler.app.playback.endrules.PlaybackEndRule
 import com.streamchanneler.app.profiles.ProfilePicker
@@ -160,14 +161,17 @@ class PlaybackMonitor(
     private fun startPolling(activePlayback: ActivePlayback, monitoredStreamingApp: StreamingApp) {
         stopPolling()
         playbackStartedPackageName = null
-        activePlayback.targetPackageName?.let(lastReportedMediaTitleListener::start)
+        val playbackEndRules = playbackEndRulesWithCheckedMoments(monitoredStreamingApp)
+        if (playbackEndRules.any { it is P1MediaTitleChange && it.detectsBriefTitles }) {
+            activePlayback.targetPackageName?.let(lastReportedMediaTitleListener::start)
+        }
         monitoredPlayback = MonitoredPlayback(
             activePlayback = activePlayback,
             streamingApp = monitoredStreamingApp,
             endDetector = PlaybackEndDetector(
                 launchedAt = activePlayback.launchedAt,
                 videoDuration = activePlayback.playingVideo?.duration?.let { (it * 1000).toLong() },
-                playbackEndRules = playbackEndRulesWithCheckedMoments(monitoredStreamingApp),
+                playbackEndRules = playbackEndRules,
             ),
             playerButtonPresser = PlayerButtonPresser(monitoredStreamingApp, localAppStorage),
         )

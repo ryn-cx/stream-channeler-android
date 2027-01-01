@@ -4,7 +4,7 @@ package com.streamchanneler.app.playback.endrules
 import com.streamchanneler.app.playback.MediaSessionObservation
 
 // TODO: Validate
-class P1MediaTitleChange : PlaybackEndRule {
+class P1MediaTitleChange(val detectsBriefTitles: Boolean = false) : PlaybackEndRule {
     // TODO: Validate
     private var startedMediaTitle: String? = null
 
