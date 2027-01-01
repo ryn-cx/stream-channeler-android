@@ -1,6 +1,7 @@
 // TODO: Validate
 package com.streamchanneler.app.ui.settings
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
@@ -24,6 +25,7 @@ import com.streamchanneler.app.data.DEFAULT_ZOOM
 import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.SubDubChoice
 import com.streamchanneler.app.data.secrets.SecretsState
+import com.streamchanneler.app.mediasessions.MediaSessionsNotification
 import com.streamchanneler.app.playback.ForegroundReturner
 import com.streamchanneler.app.playback.PlaybackWatcherService
 import com.streamchanneler.app.playback.UpNextAnnouncer
@@ -392,10 +394,52 @@ class SettingsActivity : Activity() {
             settingRowEnd = { SettingRowEnd.Empty },
             onChosen = { showDebugInformationDialog() },
         )
+        settingRows.addRow(
+            generalPanelColumn,
+            settingLabel = { "Show media sessions in a notification" },
+            settingRowEnd = {
+                SettingRowEnd.Switch(onOrOffSettingSwitchState(localAppStorage.showsMediaSessionsNotification))
+            },
+            onChosen = ::toggleMediaSessionsNotification,
+        )
         generalPanelColumn.addView(
             unfocusableTextLabel("Version ${BuildConfig.VERSION_NAME}", 12f, UiColors.TEXT_MUTED),
             rowSpacingLayoutParams(),
         )
+    }
+
+    // TODO: Validate
+    private fun toggleMediaSessionsNotification() {
+        when {
+            app.localAppStorage.showsMediaSessionsNotification -> {
+                app.localAppStorage.showsMediaSessionsNotification = false
+                app.mediaSessionsNotification.stop()
+            }
+            MediaSessionsNotification.needsNotificationPermission(this) ->
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), MEDIA_SESSIONS_NOTIFICATION_REQUEST_CODE)
+            else -> turnOnMediaSessionsNotification()
+        }
+    }
+
+    // TODO: Validate
+    private fun turnOnMediaSessionsNotification() {
+        app.localAppStorage.showsMediaSessionsNotification = true
+        app.mediaSessionsNotification.start()
+    }
+
+    // TODO: Validate
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != MEDIA_SESSIONS_NOTIFICATION_REQUEST_CODE) return
+        if (MediaSessionsNotification.needsNotificationPermission(this)) {
+            AlertDialog.Builder(this)
+                .setMessage("Allow notifications for Stream Channeler in the device's settings to show media sessions.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        turnOnMediaSessionsNotification()
+        renderSettings()
     }
 
     // TODO: Validate
@@ -574,6 +618,9 @@ class SettingsActivity : Activity() {
     private companion object {
         // TODO: Validate
         const val MAXIMUM_MINIMUM_VIDEO_LENGTH = 120
+
+        // TODO: Validate
+        const val MEDIA_SESSIONS_NOTIFICATION_REQUEST_CODE = 1
     }
 }
 

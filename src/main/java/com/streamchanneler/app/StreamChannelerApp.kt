@@ -10,6 +10,7 @@ import com.streamchanneler.app.data.LocalAppStorage
 import com.streamchanneler.app.data.StreamChannelerApi
 import com.streamchanneler.app.data.secrets.EncryptedSecretsRepository
 import com.streamchanneler.app.mediasessions.MediaSessions
+import com.streamchanneler.app.mediasessions.MediaSessionsNotification
 import com.streamchanneler.app.playback.NextEpisodeCountdown
 import com.streamchanneler.app.playback.PlaybackMonitor
 import com.streamchanneler.app.playback.PlaybackWatcherService
@@ -47,6 +48,9 @@ class StreamChannelerApp : Application() {
     lateinit var mediaSessions: MediaSessions
         private set
     // TODO: Validate
+    lateinit var mediaSessionsNotification: MediaSessionsNotification
+        private set
+    // TODO: Validate
     lateinit var playbackMonitor: PlaybackMonitor
         private set
     // TODO: Validate
@@ -71,6 +75,8 @@ class StreamChannelerApp : Application() {
         guideRepository = GuideRepository(api, localAppStorage, accountSettings, File(filesDir, "guide-cache.json"))
         imageLoader = ImageLoader()
         mediaSessions = MediaSessions(this, ComponentName(this, PlaybackWatcherService::class.java))
+        mediaSessionsNotification = MediaSessionsNotification(this, mediaSessions)
+        if (localAppStorage.showsMediaSessionsNotification) mediaSessionsNotification.start()
         val audioManager = getSystemService(AudioManager::class.java)
         foregroundActivityTracker = ForegroundActivityTracker(packageManager)
         val playerWithoutMediaSessionPlayback = PlayerWithoutMediaSessionPlayback(foregroundActivityTracker, audioManager)

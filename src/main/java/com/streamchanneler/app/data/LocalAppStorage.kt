@@ -90,6 +90,9 @@ class LocalAppStorage(context: Context) {
     var marksFinishedVideosCompleted by booleanPreference(MARKS_FINISHED_VIDEOS_COMPLETED_KEY, defaultValue = true)
 
     // TODO: Validate
+    var showsMediaSessionsNotification by booleanPreference(SHOWS_MEDIA_SESSIONS_NOTIFICATION_KEY, defaultValue = false)
+
+    // TODO: Validate
     var permissionsSeenAllowed by preference(
         { getStringSet(PERMISSIONS_SEEN_ALLOWED_KEY, null)?.toSet().orEmpty() },
         { putStringSet(PERMISSIONS_SEEN_ALLOWED_KEY, it) },
@@ -413,6 +416,9 @@ class LocalAppStorage(context: Context) {
 
         // TODO: Validate
         const val MARKS_FINISHED_VIDEOS_COMPLETED_KEY = "marksFinishedVideosCompleted"
+
+        // TODO: Validate
+        const val SHOWS_MEDIA_SESSIONS_NOTIFICATION_KEY = "showsMediaSessionsNotification"
 
         // TODO: Validate
         const val ACTIVE_PLAYBACK_KEY = "activePlayback"
