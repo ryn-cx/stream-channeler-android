@@ -48,7 +48,7 @@ class LiveEndDetection(
         for ((otherRuleName, otherRuleEndDetector) in otherRuleEndDetectorByRuleName.toList()) {
             if (otherRuleEndDetector.watchStatusAfterPoll(now, observation) != WatchStatus.FINISHED) continue
             reportStatus("OTHER RULE: $otherRuleName, which the app does not use, sees an end in $packageName. ${describeObservation(observation)}")
-            otherRuleEndDetectorByRuleName = otherRuleEndDetectorByRuleName + (otherRuleName to otherRuleEndDetectorOf(otherRuleName))
+            otherRuleEndDetectorByRuleName = otherRuleEndDetectorByRuleName + (otherRuleName to buildOtherRuleEndDetector(otherRuleName))
         }
         val hadStartedPlaying = monitorEndDetector.hasStartedPlaying
         val monitorWatchStatus = monitorEndDetector.watchStatusAfterPoll(now, observation)
@@ -57,9 +57,9 @@ class LiveEndDetection(
         }
         for ((ruleIndex, singleRuleEndDetector) in singleRuleEndDetectors.withIndex()) {
             if (singleRuleEndDetector.watchStatusAfterPoll(now, observation) != WatchStatus.FINISHED) continue
-            val ruleName = ruleNameOf(playbackMonitor.playbackEndRulesWithCheckedMoments(streamingApp)[ruleIndex])
+            val ruleName = getRuleName(playbackMonitor.playbackEndRulesWithCheckedMoments(streamingApp)[ruleIndex])
             reportStatus("END SIGNAL: $ruleName sees an end in $packageName. ${describeObservation(observation)}")
-            singleRuleEndDetectors[ruleIndex] = singleRuleEndDetectorOf(ruleIndex)
+            singleRuleEndDetectors[ruleIndex] = buildSingleRuleEndDetector(ruleIndex)
         }
         if (monitorWatchStatus == WatchStatus.FINISHED) {
             reportStatus("ENDED: the playback monitor would end the video here. ${describeObservation(observation)}")
@@ -70,13 +70,13 @@ class LiveEndDetection(
 
     // TODO: Validate
     private fun otherRuleEndDetectors(): Map<String, PlaybackEndDetector> {
-        val usedRuleNames = playbackMonitor.playbackEndRulesWithCheckedMoments(streamingApp).map(::ruleNameOf).toSet()
+        val usedRuleNames = playbackMonitor.playbackEndRulesWithCheckedMoments(streamingApp).map(::getRuleName).toSet()
         val generalRuleNames = GENERAL_RULE_BUILDERS.keys + if (videoDuration != null) GUIDE_LENGTH_RULE_BUILDERS.keys else emptySet()
-        return generalRuleNames.filter { it !in usedRuleNames }.associateWith(::otherRuleEndDetectorOf)
+        return generalRuleNames.filter { it !in usedRuleNames }.associateWith(::buildOtherRuleEndDetector)
     }
 
     // TODO: Validate
-    private fun otherRuleEndDetectorOf(otherRuleName: String): PlaybackEndDetector = PlaybackEndDetector(
+    private fun buildOtherRuleEndDetector(otherRuleName: String): PlaybackEndDetector = PlaybackEndDetector(
         launchedAt = System.currentTimeMillis(),
         videoDuration = videoDuration,
         playbackEndRules = listOf((GENERAL_RULE_BUILDERS + GUIDE_LENGTH_RULE_BUILDERS).getValue(otherRuleName)()),
@@ -104,17 +104,17 @@ class LiveEndDetection(
 
     // TODO: Validate
     private fun singleRuleEndDetectors(): MutableList<PlaybackEndDetector> =
-        playbackMonitor.playbackEndRulesWithCheckedMoments(streamingApp).indices.map(::singleRuleEndDetectorOf).toMutableList()
+        playbackMonitor.playbackEndRulesWithCheckedMoments(streamingApp).indices.map(::buildSingleRuleEndDetector).toMutableList()
 
     // TODO: Validate
-    private fun singleRuleEndDetectorOf(ruleIndex: Int): PlaybackEndDetector = PlaybackEndDetector(
+    private fun buildSingleRuleEndDetector(ruleIndex: Int): PlaybackEndDetector = PlaybackEndDetector(
         launchedAt = System.currentTimeMillis(),
         videoDuration = videoDuration,
         playbackEndRules = listOf(playbackMonitor.playbackEndRulesWithCheckedMoments(streamingApp)[ruleIndex]),
     )
 
     // TODO: Validate
-    private fun ruleNameOf(playbackEndRule: Any): String = playbackEndRule::class.simpleName ?: playbackEndRule.toString()
+    private fun getRuleName(playbackEndRule: Any): String = playbackEndRule::class.simpleName ?: playbackEndRule.toString()
 
     // TODO: Validate
     private fun describeObservation(observation: MediaSessionObservation?): String {

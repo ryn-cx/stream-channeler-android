@@ -44,12 +44,12 @@ data class GuideVideo(
 
     // TODO: Validate
     // The guide draws every visible button on each frame, so each website's button titles are built only once.
-    private val sourceGuideButtonTitles by lazy { guideButtonTitlesOf(sourceTitles, this) }
+    private val sourceGuideButtonTitles by lazy { buildGuideButtonTitles(sourceTitles, this) }
 
     // TODO: Validate
     private val tmdbGuideButtonTitles by lazy {
         tmdbTitles?.let { linkedTmdbTitles ->
-            guideButtonTitlesOf(linkedTmdbTitles.copy(titleName = linkedTmdbTitles.titleName ?: sourceTitles.titleName), this)
+            buildGuideButtonTitles(linkedTmdbTitles.copy(titleName = linkedTmdbTitles.titleName ?: sourceTitles.titleName), this)
         }
     }
 

@@ -98,7 +98,7 @@ data class EpisodeDetailTitleLines(
  * Return a guide button's show name and episode label from one website's titles. The label is the season and
  * episode numbering joined with the episode name, or Movie for a movie.
  */
-fun guideButtonTitlesOf(episodeTitles: EpisodeTitles, video: GuideVideo): GuideButtonTitles {
+fun buildGuideButtonTitles(episodeTitles: EpisodeTitles, video: GuideVideo): GuideButtonTitles {
     if (video.isInternetArchiveUploaderVideo) {
         val episodeName = episodeTitles.episodeName ?: "Untitled"
         // Without a title name the episode's name moves up to the title row, so that row is not left empty.
@@ -139,7 +139,7 @@ private val NOT_LETTER_OR_DIGIT_REGEX = Regex("[^\\p{L}\\p{N}]")
 
 // TODO: Validate
 /** Return the titles that one website has for the episode, or null when that is TMDB and the episode is not linked. */
-private fun websiteTitlesOf(video: GuideVideo, website: EpisodeTitleWebsite): EpisodeTitles? = when (website) {
+private fun getWebsiteTitles(video: GuideVideo, website: EpisodeTitleWebsite): EpisodeTitles? = when (website) {
     EpisodeTitleWebsite.TMDB -> video.tmdbTitles
     EpisodeTitleWebsite.SOURCE -> video.sourceTitles
 }
@@ -168,7 +168,7 @@ private fun seasonNameMatchesSeasonNumber(seasonNumberText: String, seasonName: 
 
 // TODO: Validate
 /** Return a season line that combines the season number and name without repeating a name that only restates the number. */
-private fun seasonLineOf(episodeTitles: EpisodeTitles): EpisodeTitleLine? {
+private fun buildSeasonLine(episodeTitles: EpisodeTitles): EpisodeTitleLine? {
     // Season 0 is TMDB's specials, so a number is only missing when it is null.
     val seasonNumberText = formatNumberWithoutTrailingZero(episodeTitles.seasonNumber)
     val seasonName = episodeTitles.seasonName
@@ -183,7 +183,7 @@ private fun seasonLineOf(episodeTitles: EpisodeTitles): EpisodeTitleLine? {
 
 // TODO: Validate
 /** Return an episode line of the episode's name prefixed by its episode number when it has one. */
-private fun episodeLineOf(episodeTitles: EpisodeTitles): EpisodeTitleLine {
+private fun buildEpisodeLine(episodeTitles: EpisodeTitles): EpisodeTitleLine {
     val episodeName = episodeTitles.episodeName ?: "Untitled"
     val episodeNumberText = formatNumberWithoutTrailingZero(episodeTitles.episodeNumber)
     return EpisodeTitleLine(if (episodeNumberText == null) episodeName else "$episodeNumberText. $episodeName", isBold = true)
@@ -203,7 +203,7 @@ private fun seasonNameForComparison(episodeTitles: EpisodeTitles): String? {
 
 // TODO: Validate
 /** Return the season and episode line of a YouTube channel video. TMDB calls them season and episode, and YouTube calls them playlist and video. */
-private fun youTubeSeasonAndEpisodeLinesOf(
+private fun buildYouTubeSeasonAndEpisodeLines(
     episodeTitles: EpisodeTitles,
     website: EpisodeTitleWebsite,
 ): Pair<EpisodeTitleLine?, EpisodeTitleLine?> {
@@ -217,12 +217,12 @@ private fun youTubeSeasonAndEpisodeLinesOf(
 
 // TODO: Validate
 /** Return an episode line of only the episode's name, which is all an Internet Archive uploader's upload shows. */
-private fun episodeNameOnlyLineOf(episodeTitles: EpisodeTitles): EpisodeTitleLine? =
+private fun buildEpisodeNameOnlyLine(episodeTitles: EpisodeTitles): EpisodeTitleLine? =
     episodeTitles.episodeName?.let { EpisodeTitleLine(it, isBold = true) }
 
 // TODO: Validate
 /** Return the text of an uploader's upload's name row: the title name, or the episode's name when it has none. */
-private fun uploaderNameRowTextOf(episodeTitles: EpisodeTitles): String? =
+private fun getUploaderNameRowText(episodeTitles: EpisodeTitles): String? =
     episodeTitles.titleName ?: episodeTitles.episodeName
 
 // TODO: Validate
@@ -231,17 +231,17 @@ private fun uploaderNameRowTextOf(episodeTitles: EpisodeTitles): String? =
  * episode's name. With a title name, the episode's name is the line under it. Without one, the episode's name moves
  * up into the title row, so that row is not left empty.
  */
-private fun internetArchiveUploaderDetailTitleLinesOf(
+private fun buildInternetArchiveUploaderDetailTitleLines(
     video: GuideVideo,
     episodeTitleChoice: EpisodeTitleChoice,
 ): EpisodeDetailTitleLines {
     val isLinkedToTmdb = video.tmdbTitles != null
     val primaryWebsite = if (isLinkedToTmdb) episodeTitleChoice.primaryWebsite else EpisodeTitleWebsite.SOURCE
-    val primaryTitles = websiteTitlesOf(video, primaryWebsite)!!
-    val otherTitles = if (isLinkedToTmdb) websiteTitlesOf(video, primaryWebsite.otherWebsite) else null
+    val primaryTitles = getWebsiteTitles(video, primaryWebsite)!!
+    val otherTitles = if (isLinkedToTmdb) getWebsiteTitles(video, primaryWebsite.otherWebsite) else null
     val showsDifferences = otherTitles != null && episodeTitleChoice.showsOtherWebsiteDifferences
-    val primaryNameRowText = uploaderNameRowTextOf(primaryTitles)
-    val otherNameRowText = otherTitles?.let(::uploaderNameRowTextOf)
+    val primaryNameRowText = getUploaderNameRowText(primaryTitles)
+    val otherNameRowText = otherTitles?.let(::getUploaderNameRowText)
     // A name row missing on one side is replaced by the other side's, so it is not a difference.
     val titleNameLine = primaryLineWithDifferingOtherLine(
         (primaryNameRowText ?: otherNameRowText)?.let(::EpisodeTitleLine),
@@ -250,13 +250,13 @@ private fun internetArchiveUploaderDetailTitleLinesOf(
             anyPairedValueDiffers(listOf(primaryNameRowText to otherNameRowText)),
     )
     // The other website's episode line is only compared when that website also shows it under a title name.
-    val otherEpisodeLine = otherTitles?.takeIf { it.titleName != null }?.let(::episodeNameOnlyLineOf)
+    val otherEpisodeLine = otherTitles?.takeIf { it.titleName != null }?.let(::buildEpisodeNameOnlyLine)
     val episodeLines = if (primaryTitles.titleName == null) {
         emptyList()
     } else {
         listOfNotNull(
             primaryLineWithDifferingOtherLine(
-                episodeNameOnlyLineOf(primaryTitles),
+                buildEpisodeNameOnlyLine(primaryTitles),
                 otherEpisodeLine,
                 showsDifferences && anyPairedValueDiffers(listOf(primaryTitles.episodeName to otherTitles?.episodeName)),
             ),
@@ -271,14 +271,14 @@ private fun internetArchiveUploaderDetailTitleLinesOf(
 
 // TODO: Validate
 /** Return one website's season and episode lines, or Movie for a movie. */
-private fun seasonAndEpisodeLinesOf(
+private fun buildSeasonAndEpisodeLines(
     video: GuideVideo,
     episodeTitles: EpisodeTitles,
     website: EpisodeTitleWebsite,
 ): List<EpisodeTitleLine> = when {
     video.showsMovieLabel -> listOf(EpisodeTitleLine("Movie"))
-    video.isYouTubeChannelVideo -> youTubeSeasonAndEpisodeLinesOf(episodeTitles, website).toList().filterNotNull()
-    else -> listOfNotNull(seasonLineOf(episodeTitles), episodeLineOf(episodeTitles))
+    video.isYouTubeChannelVideo -> buildYouTubeSeasonAndEpisodeLines(episodeTitles, website).toList().filterNotNull()
+    else -> listOfNotNull(buildSeasonLine(episodeTitles), buildEpisodeLine(episodeTitles))
 }
 
 // TODO: Validate
@@ -286,9 +286,9 @@ private fun seasonAndEpisodeLinesOf(
  * Return the air date the detail panel shows: the primary website's date, or the other website's when the primary
  * one has none. An episode that is not linked to TMDB shows its own date.
  */
-fun shownAirDateOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): String? {
+fun getShownAirDate(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): String? {
     val primaryWebsite = episodeTitleChoice.primaryWebsite
-    return websiteTitlesOf(video, primaryWebsite)?.airDate ?: websiteTitlesOf(video, primaryWebsite.otherWebsite)?.airDate
+    return getWebsiteTitles(video, primaryWebsite)?.airDate ?: getWebsiteTitles(video, primaryWebsite.otherWebsite)?.airDate
 }
 
 // TODO: Validate
@@ -296,9 +296,9 @@ fun shownAirDateOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): S
  * Return the duration the detail panel shows: the primary website's duration, or the other website's when the
  * primary one has none. An episode that is not linked to TMDB shows its own duration.
  */
-fun shownDurationOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): Double? {
+fun getShownDuration(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): Double? {
     val primaryWebsite = episodeTitleChoice.primaryWebsite
-    return websiteTitlesOf(video, primaryWebsite)?.duration ?: websiteTitlesOf(video, primaryWebsite.otherWebsite)?.duration
+    return getWebsiteTitles(video, primaryWebsite)?.duration ?: getWebsiteTitles(video, primaryWebsite.otherWebsite)?.duration
 }
 
 // TODO: Validate
@@ -308,23 +308,23 @@ fun shownDurationOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): 
  * wherever the two differ. An episode that is not linked to TMDB shows its own lines with nothing in parentheses. A
  * missing show name is replaced by the other website's.
  */
-fun detailTitleLinesOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): EpisodeDetailTitleLines {
-    if (video.isInternetArchiveUploaderVideo) return internetArchiveUploaderDetailTitleLinesOf(video, episodeTitleChoice)
+fun buildDetailTitleLines(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice): EpisodeDetailTitleLines {
+    if (video.isInternetArchiveUploaderVideo) return buildInternetArchiveUploaderDetailTitleLines(video, episodeTitleChoice)
     if (video.tmdbTitles == null) {
         return EpisodeDetailTitleLines(
             video.sourceTitles.titleName?.let(::EpisodeTitleLine),
-            seasonAndEpisodeLinesOf(video, video.sourceTitles, EpisodeTitleWebsite.SOURCE),
+            buildSeasonAndEpisodeLines(video, video.sourceTitles, EpisodeTitleWebsite.SOURCE),
             differingOtherWebsite = null,
         )
     }
     val primaryWebsite = episodeTitleChoice.primaryWebsite
     val otherWebsite = primaryWebsite.otherWebsite
-    val primaryTitles = websiteTitlesOf(video, primaryWebsite)!!
-    val otherTitles = websiteTitlesOf(video, otherWebsite)!!
+    val primaryTitles = getWebsiteTitles(video, primaryWebsite)!!
+    val otherTitles = getWebsiteTitles(video, otherWebsite)!!
     if (!episodeTitleChoice.showsOtherWebsiteDifferences) {
         return EpisodeDetailTitleLines(
             (primaryTitles.titleName ?: otherTitles.titleName)?.let(::EpisodeTitleLine),
-            seasonAndEpisodeLinesOf(video, primaryTitles, primaryWebsite),
+            buildSeasonAndEpisodeLines(video, primaryTitles, primaryWebsite),
             differingOtherWebsite = null,
         )
     }
@@ -347,8 +347,8 @@ fun detailTitleLinesOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice
     val seasonAndEpisodeLines = when {
         video.showsMovieLabel -> listOf(EpisodeTitleLine("Movie"))
         video.isYouTubeChannelVideo -> {
-            val (primaryPlaylistLine, primaryVideoLine) = youTubeSeasonAndEpisodeLinesOf(primaryTitles, primaryWebsite)
-            val (otherPlaylistLine, otherVideoLine) = youTubeSeasonAndEpisodeLinesOf(otherTitles, otherWebsite)
+            val (primaryPlaylistLine, primaryVideoLine) = buildYouTubeSeasonAndEpisodeLines(primaryTitles, primaryWebsite)
+            val (otherPlaylistLine, otherVideoLine) = buildYouTubeSeasonAndEpisodeLines(otherTitles, otherWebsite)
             val playlistDiffers = anyPairedValueDiffers(listOf(seasonNumberPair, primaryTitles.seasonName to otherTitles.seasonName))
             listOfNotNull(
                 primaryLineWithDifferingOtherLine(primaryPlaylistLine, otherPlaylistLine, playlistDiffers),
@@ -368,8 +368,8 @@ fun detailTitleLinesOf(video: GuideVideo, episodeTitleChoice: EpisodeTitleChoice
                 }
             val seasonDiffers = anyPairedValueDiffers(listOf(seasonNumberPair) + seasonNamePairsForComparison)
             listOfNotNull(
-                primaryLineWithDifferingOtherLine(seasonLineOf(primaryTitles), seasonLineOf(otherTitles), seasonDiffers),
-                primaryLineWithDifferingOtherLine(episodeLineOf(primaryTitles), episodeLineOf(otherTitles), episodeDiffers),
+                primaryLineWithDifferingOtherLine(buildSeasonLine(primaryTitles), buildSeasonLine(otherTitles), seasonDiffers),
+                primaryLineWithDifferingOtherLine(buildEpisodeLine(primaryTitles), buildEpisodeLine(otherTitles), episodeDiffers),
             )
         }
     }

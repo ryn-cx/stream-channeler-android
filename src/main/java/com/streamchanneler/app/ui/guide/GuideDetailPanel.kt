@@ -20,9 +20,9 @@ import com.streamchanneler.app.data.EpisodeDetailTitleLines
 import com.streamchanneler.app.data.EpisodeTitleLine
 import com.streamchanneler.app.data.EpisodeTitleWebsite
 import com.streamchanneler.app.data.GuideVideo
-import com.streamchanneler.app.data.detailTitleLinesOf
-import com.streamchanneler.app.data.shownAirDateOf
-import com.streamchanneler.app.data.shownDurationOf
+import com.streamchanneler.app.data.buildDetailTitleLines
+import com.streamchanneler.app.data.getShownAirDate
+import com.streamchanneler.app.data.getShownDuration
 import com.streamchanneler.app.data.formatNumberWithoutTrailingZero
 import com.streamchanneler.app.ui.common.AutoScrollingTextLine
 import com.streamchanneler.app.ui.common.ImageLoader
@@ -164,7 +164,7 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
         if (isAlreadyShowing(ShownGuideDetails.Video(scheduledVideo, windowStart, episodeTitleChoice))) return
         val video = scheduledVideo.video
         channelNameText.isVisible = false
-        val detailTitleLines = detailTitleLinesOf(video, episodeTitleChoice)
+        val detailTitleLines = buildDetailTitleLines(video, episodeTitleChoice)
         showVideoTitleLines(video, detailTitleLines)
         val shownVideoDetails = shownGuideDetails
         if (detailTitleLines.showsSourceFavicon && imageLoader.cachedBitmap(video.faviconUrl) == null) {
@@ -176,13 +176,13 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
         val videoDescription = video.description?.trim().orEmpty()
         descriptionText.text = videoDescription
         descriptionText.isVisible = videoDescription.isNotEmpty()
-        showMutedDetailLine(airDateColumn, shownAirDateOf(video, episodeTitleChoice)?.let { "Aired: ${formatAirDate(it)}" })
+        showMutedDetailLine(airDateColumn, getShownAirDate(video, episodeTitleChoice)?.let { "Aired: ${formatAirDate(it)}" })
         val videoAiringStart = windowStart + scheduledVideo.startMinute * MILLISECONDS_PER_MINUTE
         val videoAiringEnd = windowStart + scheduledVideo.endMinute * MILLISECONDS_PER_MINUTE
         showMutedDetailLine(
             airingTimeAndDurationColumn,
             listOfNotNull(
-                shownDurationOf(video, episodeTitleChoice)?.let { "Duration: ${formatVideoDuration(it)}" },
+                getShownDuration(video, episodeTitleChoice)?.let { "Duration: ${formatVideoDuration(it)}" },
                 "Airing: ${formatSlotTime(videoAiringStart)} - ${formatSlotTime(videoAiringEnd)}",
             ).joinToString(" · "),
         )
@@ -196,12 +196,12 @@ internal class GuideDetailPanel(context: Context, private val imageLoader: Image
     private fun showVideoTitleLines(video: GuideVideo, detailTitleLines: EpisodeDetailTitleLines) {
         shownDifferingOtherWebsite = detailTitleLines.differingOtherWebsite
         shownSourceFaviconUrl = video.faviconUrl
-        showTitleLines(listOfNotNull(detailTitleLines.titleNameLine?.let(::detailPanelTextLineOf)))
-        showSeasonAndEpisodeLines(detailTitleLines.seasonAndEpisodeLines.map(::detailPanelTextLineOf))
+        showTitleLines(listOfNotNull(detailTitleLines.titleNameLine?.let(::buildDetailPanelTextLine)))
+        showSeasonAndEpisodeLines(detailTitleLines.seasonAndEpisodeLines.map(::buildDetailPanelTextLine))
     }
 
     // TODO: Validate
-    private fun detailPanelTextLineOf(episodeTitleLine: EpisodeTitleLine): DetailPanelTextLine =
+    private fun buildDetailPanelTextLine(episodeTitleLine: EpisodeTitleLine): DetailPanelTextLine =
         DetailPanelTextLine(
             episodeTitleLine.text,
             episodeTitleLine.isBold,

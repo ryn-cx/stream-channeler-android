@@ -7,7 +7,7 @@ import android.graphics.Rect
 // TODO: Validate
 data class ScreenRegion(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     // TODO: Validate
-    fun containsCenterOf(textBounds: Rect, screenPixels: ScreenPixels): Boolean {
+    fun containsTextCenter(textBounds: Rect, screenPixels: ScreenPixels): Boolean {
         val textReferenceCenterX = textBounds.centerX() * REFERENCE_SCREEN_WIDTH / screenPixels.width
         val textReferenceCenterY = textBounds.centerY() * REFERENCE_SCREEN_HEIGHT / screenPixels.height
         return textReferenceCenterX in left..right && textReferenceCenterY in top..bottom
@@ -44,7 +44,7 @@ data class TextScreenSignature(val shownText: String, val textRegion: ScreenRegi
     /** Returns whether [shownText] was read with its center inside [textRegion], given the bounds of every read text. */
     fun isShownIn(shownTextBoundsByText: Map<String, Rect>, screenPixels: ScreenPixels): Boolean {
         val shownTextBounds = shownTextBoundsByText[shownText] ?: return false
-        return textRegion.containsCenterOf(shownTextBounds, screenPixels)
+        return textRegion.containsTextCenter(shownTextBounds, screenPixels)
     }
 }
 

@@ -23,9 +23,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.streamchanneler.app.data.EpisodeTitleChoice
 import com.streamchanneler.app.data.GuideChannel
 import com.streamchanneler.app.data.GuideVideo
-import com.streamchanneler.app.data.detailTitleLinesOf
-import com.streamchanneler.app.data.shownAirDateOf
-import com.streamchanneler.app.data.shownDurationOf
+import com.streamchanneler.app.data.buildDetailTitleLines
+import com.streamchanneler.app.data.getShownAirDate
+import com.streamchanneler.app.data.getShownDuration
 import com.streamchanneler.app.ui.common.ImageLoader
 import com.streamchanneler.app.ui.common.SourceFaviconImageView
 import com.streamchanneler.app.ui.common.UiColors
@@ -415,7 +415,7 @@ class ChannelBrowseView(
             descriptionText.text = description
             descriptionText.visibility = if (description.isEmpty()) View.GONE else View.VISIBLE
             showTitleText(video, shownEpisodeTitleChoice)
-            val detailTitleLines = detailTitleLinesOf(video, shownEpisodeTitleChoice)
+            val detailTitleLines = buildDetailTitleLines(video, shownEpisodeTitleChoice)
             if (detailTitleLines.showsSourceFavicon && imageLoader.cachedBitmap(video.faviconUrl) == null) {
                 // The text is written without the favicon in parentheses until the favicon loads, and then again with it.
                 imageLoader.loadBitmap(video.faviconUrl) {
@@ -426,7 +426,7 @@ class ChannelBrowseView(
 
         // TODO: Validate
         private fun showTitleText(video: GuideVideo, shownEpisodeTitleChoice: EpisodeTitleChoice) {
-            val detailTitleLines = detailTitleLinesOf(video, shownEpisodeTitleChoice)
+            val detailTitleLines = buildDetailTitleLines(video, shownEpisodeTitleChoice)
             val otherWebsiteIcon = differingOtherWebsiteIcon(detailTitleLines.differingOtherWebsite, video.faviconUrl, imageLoader)
             val titleNameLine = detailTitleLines.titleNameLine
             titleNameText.text = if (titleNameLine == null) {
@@ -442,8 +442,8 @@ class ChannelBrowseView(
                 )
             }
             airDateAndDurationText.text = listOfNotNull(
-                shownAirDateOf(video, shownEpisodeTitleChoice)?.let(::formatAirDate),
-                shownDurationOf(video, shownEpisodeTitleChoice)?.let(::formatVideoDuration),
+                getShownAirDate(video, shownEpisodeTitleChoice)?.let(::formatAirDate),
+                getShownDuration(video, shownEpisodeTitleChoice)?.let(::formatVideoDuration),
             ).joinToString("  ·  ")
             // The season and episode lines share one line so each row stays short.
             val seasonAndEpisodeLinesTogether = SpannableStringBuilder()

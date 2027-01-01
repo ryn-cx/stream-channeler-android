@@ -136,7 +136,7 @@ class ScreenshotPlayerAutomation(
     private fun cancelButtonShownAt(shownButtonText: String, shownButtonTextBounds: Rect, screenPixels: ScreenPixels): ScreenshotButton? =
         nextEpisodeAutoplayCancelButtons.firstOrNull { cancelButton ->
             cancelButton.buttonText == shownButtonText &&
-                (cancelButton.textRegion == null || cancelButton.textRegion.containsCenterOf(shownButtonTextBounds, screenPixels))
+                (cancelButton.textRegion == null || cancelButton.textRegion.containsTextCenter(shownButtonTextBounds, screenPixels))
         }
 
     // TODO: Validate
